@@ -30,6 +30,11 @@ How heal uses it:
 
 ## 0.16.0
 
+- id: agents-index-startup
+  bucket: assisted
+  detect: "AGENTS.md still instructs the agent to read the config, profile, principles, voice or full core pack at session start. Earlier templates placed some of those lines outside the managed INDEX block"
+  fix: "show the owner the listed lines and reconcile them with the current INDEX block after approval. Keep local rules and read only the pages needed for the task. Merge any pending AGENTS.md.index-block.new and re-run kb_upgrade.py so eligible automatic packs can move to index.mode catalog"
+
 - id: kb-docs-dir
   bucket: auto
   detect: "a root-level 17_REFACTOR.md or 18_HEAL.md (put there by kb_upgrade before 0.16) is a pristine engine copy"
@@ -139,8 +144,8 @@ How heal uses it:
 
 - id: codex-window-profile
   bucket: auto
-  detect: "index.window_profile is missing or equals 256k while index.primary_agent = codex"
-  fix: "set index.window_profile to 400k; the next reindex plans the packs for the larger ceiling"
+  detect: "index.window_profile is missing while index.primary_agent = codex and indexing is enabled"
+  fix: "set the missing profile to 256k. Keep explicit profiles including 256k and 400k. The profile only determines pack sizes"
 
 - id: doctor-codex-env
   bucket: assisted
@@ -164,8 +169,8 @@ How heal uses it:
 
 - id: packs-stale
   bucket: auto
-  detect: "the newest knowledge/ page is newer than every .repomix/*.xml pack; since 0.16 also pack files without .repomix/manifest.json (built before 0.16, may still hold deleted pages or folders the privacy floor now excludes) and a manifest entry, or the legacy monolith, left FAILED or STALE"
-  fix: "rebuild the packs with the base's scripts/kb_reindex.py --index-only --force (it writes the manifest and removes orphan packs)"
+  detect: "in catalog mode the catalog is missing, stale or incomplete. In XML mode the newest knowledge/ page is newer than every pack, pack files have no manifest, or a pack or the legacy monolith was left FAILED or STALE"
+  fix: "rebuild the configured index with the base's scripts/kb_reindex.py --index-only --force and verify the result"
 
 - id: instruction-lint-config
   bucket: auto

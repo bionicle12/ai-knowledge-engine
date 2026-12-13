@@ -20,28 +20,28 @@ translator: ai-assisted
 
 | Инструмент | Минимум | Рекомендуется | Зачем |
 |------|--------:|------------:|-----|
-| Node.js | `20.0.0+` | `22 LTS+` | Запускает Repomix |
-| Python | `3.11+` | `3.12+` | Локальный конвейер ingest |
+| Python | `3.11+` | `3.12+` | Локальная обработка материалов и сборка каталога |
 | Git | любой | актуальный | История, hooks |
-| Repomix | `1.14.0` | версия из `index.repomix_version` | Индексация знаний (глобальная установка или резервный запуск через `npx`) |
 | IDE с AI | обязательна | Codex / Cursor / JetBrains + AI | Проверка и взаимодействие с базой |
 
 ## Проверка
 
 ```bash
-node --version      # >= 20.0.0
 python3 --version   # >= 3.11
 git --version
-repomix --version   # or, without a global install: npx --yes repomix@1.14.0 --version
 ```
 
 Если `python` не найден, попробуйте `python3` (Windows: `py -3`).
 
-## Установка Repomix
+## Установка Repomix только для XML-индексов
+
+При `index.mode: catalog` пропустите этот раздел. Каталог собирается локально на Python без Node.js, npm и Repomix. Для XML-пакетов и старого единого индекса нужны Node.js 20+ и Repomix той версии, которая указана в `index.repomix_version`.
 
 ```bash
+node --version
 # Globally, pinned to the version the base expects (index.repomix_version)
 npm install -g repomix@1.14.0
+repomix --version
 ```
 
 Без глобального `repomix` скрипт `kb_reindex.py` запускает `npx --yes repomix@<index.repomix_version>`, пока `index.npx_fallback` равен `true` (значение по умолчанию). Для этого нужны Node.js с `npm` и доступ к сети при первом запуске. Установите `index.npx_fallback: false` в `kb.config.yml`, чтобы требовать глобальную установку.
@@ -162,8 +162,6 @@ winget install Gyan.FFmpeg
 # Tesseract and Poppler — via Chocolatey/Scoop, add to PATH
 ```
 
-Если Node.js из вашего пакетного менеджера старее 20.0.0 — установите через `nvm`, `fnm` или NodeSource.
-
 ---
 
 ## Итоговая проверка
@@ -171,8 +169,7 @@ winget install Gyan.FFmpeg
 После установки все команды должны выполняться успешно:
 
 ```bash
-node --version && python3 --version && git --version
-repomix --version || npx --yes repomix@1.14.0 --version
+python3 --version && git --version
 ```
 
 Если PowerShell блокирует скрипт активации:

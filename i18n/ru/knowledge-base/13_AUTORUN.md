@@ -28,12 +28,12 @@ translator: ai-assisted
 
 ### Что делает `scripts/kb_watch.py`
 
-Наблюдает папки из `autorun.watch_dirs` (по умолчанию `raw/*/unsorted/` и `knowledge/`). Записи внутри `raw/` — входящие папки приёма; `raw/*/unsorted/` включает общую `raw/unsorted/`. В остальных отслеживаются изменения `.md`.
+В `autorun.watch_dirs` записи внутри `raw/` задают папки приёма. Шаблон `raw/*/unsorted/` охватывает и общую папку `raw/unsorted/`. В остальных папках наблюдатель отслеживает правки Markdown. Для новой базы это `knowledge/` и `assets-index/`. Если в старой базе нет `assets-index/` в списке, добавьте папку и перезапустите наблюдатель или выполняйте `python3 scripts/kb_reindex.py --index-only` после ручных правок в ней.
 
 | Событие | Ожидание | Действие |
 |-------|------|--------|
 | Новый файл во входящей папке, включая вложенные | файл не меняется `debounce_raw_seconds` (5) | готовые файлы принимаются вместе: `kb_ingest.py` с максимум 100 путями за вызов (`--no-nlp` при `auto_nlp: false`), затем один `kb_reindex.py --no-ingest` |
-| Создание, изменение, перемещение или удаление страницы `.md` в `knowledge/` | `debounce_knowledge_seconds` (2) без изменений | `kb_lint.py --quick` (`auto_lint_on_change`), затем `kb_reindex.py --no-ingest` (`auto_reindex_on_change`) |
+| Создание, изменение, перемещение или удаление отслеживаемой страницы `.md` | `debounce_knowledge_seconds` (2) без изменений | `kb_lint.py --quick` (`auto_lint_on_change`), затем `kb_reindex.py --no-ingest` (`auto_reindex_on_change`) |
 | Запуск наблюдателя | — | уже ожидающие во входящих папках файлы ставятся в очередь как новые |
 
 - **Никогда не передаются на приём:** имена из `ingest.ignore_globs` (`.DS_Store`, `~$*`, `*.part`, `*.tmp`, …).
@@ -106,7 +106,7 @@ bash shell/install-hooks.sh   # once per clone: .git/hooks/ is not versioned
 Правила хуков, выработанные практикой (каждое связано с реальным производственным сбоем), если пишете собственный:
 
 1. `post-commit` не срабатывает на `git pull`, merge, rebase. После них запускайте `./shell/reindex.sh` или самостоятельно установите тот же хук как `post-merge` / `post-rewrite`.
-2. Git GUI и IDE запускают хуки с минимальным `PATH`: передавайте работу `kb_reindex.py`, который *сообщает* об отсутствии repomix вместо молчаливого пропуска.
+2. Графические клиенты Git и IDE могут запускать хуки с минимальным `PATH`. Для каталога достаточно окружения Python этой базы. Для сборки XML также нужен Repomix.
 3. Обычный фоновый `... &` завершается от SIGHUP при выходе хука: используйте `nohup` и перенаправление вывода в журнал.
 4. Хуки никогда не должны блокировать Git: всегда `exit 0`.
 5. Храните исходники хуков в репозитории (`shell/hooks/`) и документируйте установку одной командой после клонирования.
@@ -188,11 +188,11 @@ Were there changes?       -  -  -  -  -  -  -  -  ✓  -   ...
 | `!view` | Запустить или снова открыть локальный просмотрщик графа только для чтения | `python3 scripts/kb_view.py --background` |
 | `!status` | Показать, что требует внимания | `python3 scripts/kb_status.py --print` |
 | Новый файл в `raw/*/unsorted/` или `raw/unsorted/` | Приём (+ NLP) → переиндексация | `./shell/watcher.sh` |
-| Изменение в `knowledge/` | Быстрый lint + переиндексация | `./shell/watcher.sh` |
+| Изменение в отслеживаемых `knowledge/` или `assets-index/` | Быстрый lint + переиндексация | `./shell/watcher.sh` |
 | Git-коммит | Индекс + `STATUS.md` (`kb_reindex.py --hook`) | Git-хук |
 | `!save` в ИИ-сессии | Сохранение сессии с обогащением → переиндексация | ИИ-агент |
 | `!reflect` | Рефлексия: генерация инсайтов (~15K токенов), затем `kb_reflect.py --record-result N` | ИИ-агент |
-| `!audit` | Разбор L2 по пакетам из `.repomix/audit/<pack>__request.md` | ИИ-агент |
+| `!audit` | Проверка L2 по разделам и страницам (`kb-docs/07_INTERACTION_LOOP.md`) | ИИ-агент |
 | `!profile-review` | Интервью по `knowledge/profile/` (по 3 вопроса) | ИИ-агент |
 | `!quiz` | Пять вопросов о содержимом базы; сначала самые дорогие ошибки | ИИ-агент |
 | `!heal` | Приведение базы в актуальное состояние после обновления (`kb_heal.py --plan` / `--apply auto`) | ИИ-агент |
@@ -212,6 +212,7 @@ autorun:
   watch_dirs:                       # raw/… entries = ingest inboxes; others = .md edits
     - "raw/*/unsorted/"
     - "knowledge/"
+    - "assets-index/"
   debounce_raw_seconds: 5           # a new file must stay unchanged this long
   debounce_knowledge_seconds: 2     # quiet time after knowledge/ edits
   auto_nlp: true                    # false: the watcher ingests with --no-nlp

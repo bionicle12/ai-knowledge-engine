@@ -9,25 +9,24 @@ A set of instructions for building a **Raw-First Knowledge Pipeline** — a syst
 1. The user drops raw materials into `raw/`
 2. A Python script converts them, runs NLP enrichment, and writes metadata
 3. Every converted file waits for extraction; complex and sensitive ones land in the review queues
-4. Clean knowledge with provenance is indexed via Repomix
+4. A local catalog lets the agent find sources and read small excerpts on demand
 5. The AI agent learns from each work session via the feedback loop
 6. Lint keeps the base healthy; autorun refreshes everything on change
 
 ## Reading order
 
-The agent must read modules **strictly in this order**. During deployment they
-sit in `setup/`; a deployed base keeps them in `kb-docs/` (copied there in
-`02_INIT.md` and by `finalize.sh`), which is where `AGENTS.md` and the scripts
-point.
+During deployment follow the order below in `setup/`. Phase 3 of
+`02_INIT.md` identifies the modules to defer. In a deployed base,
+open only the sections in `kb-docs/` needed for the current task.
 
 | # | File | What it covers |
 |---|------|----------------|
 | 0 | `00_OVERVIEW.md` | Deployment map: what to read, what to copy, in what order (read first) |
-| 1 | `01_PREREQUISITES.md` | Environment check: Node.js, Python, Git, Repomix; venv at the project root |
+| 1 | `01_PREREQUISITES.md` | Python, Git, project venv and optional XML tools |
 | 2 | `02_INIT.md` | Role clarification, entity selection, structure creation, finishing the deployment |
 | 3 | `03_PIPELINE.md` | Python pipeline contract: ingest + NLP enrichment + source hash |
 | 4 | `04_REVIEW.md` | AI review workflow for complex materials |
-| 5 | `05_INDEX.md` | Repomix, `[[wikilinks]]`, routing tables |
+| 5 | `05_INDEX.md` | Catalog, optional Repomix packs, `[[wikilinks]]`, routing tables |
 | 6 | `06_AGENTS_TEMPLATE.md` | `AGENTS.md` template for the deployed base |
 | 7 | `07_INTERACTION_LOOP.md` | Self-learning + Query → Wiki Writeback |
 | 8 | `08_PORTABLE.md` | Portability + Dynamic Context Enrichment |
@@ -53,7 +52,7 @@ Reference Python and shell scripts: `scripts/` and `shell/`.
 - **Raw-first:** ingest raw materials first, extract knowledge later
 - **Markdown-first:** the LLM reads `.md`, not binary originals
 - **Local-first:** processing runs locally via Python + NLP
-- **Clean index only:** Repomix indexes only `knowledge/` and `assets-index/`
+- **Clean index only.** The default `index.mode: catalog` lists curated Markdown in `knowledge/` and `assets-index/`. Start with `.repomix/INDEX.md` and `STATUS.md`, then use `scripts/kb_catalog.py` for specific questions.
 - **Provenance:** every fact traces back to its source (source hash, span citations)
 - **Self-learning:** the base improves through the feedback loop + query writeback
 - **Cross-linked:** `[[wikilinks]]` connect knowledge; routing tables scale navigation
@@ -88,7 +87,7 @@ Things you can say to the AI agent in the IDE:
 | `!save` | Save a session summary with conclusions and processed materials | ~2K tokens | At the end of a productive session, or when useful conclusions accumulate |
 | `!reflect` | Reflect: synthesize higher-level insights from accumulated facts | ~15K tokens | When a lot of new material has been added, or `STATUS.md` says reflection is due |
 | `!meta-review` | Analyze saved session summaries that were not reviewed yet: recurring patterns → `interactions/meta-reviews/`, sessions marked `meta_reviewed: true` | ~5–15K tokens | When several sessions have piled up |
-| `!audit` | Per-pack L2 review in a fresh session (`.repomix/audit/`) | ~5–20K / pack | Every 2–4 weeks |
+| `!audit` | Review a section page by page in a fresh session | Depends on scope | Every 2–4 weeks |
 | `!profile-review` | Interview `knowledge/profile/` (3 questions at a time) | ~5–15K tokens | When lint warns, or monthly |
 | `!quiz` | Five questions about what is already in the base; costliest mistakes first | ~5–15K tokens | When you want the base to exam *you* |
 | `!review` | Process the `review/` queues **and** the converted files in `processed/` still waiting for extraction: extract durable knowledge, redact sensitive materials, ask focused questions when input is needed | ~5–30K tokens | When `STATUS.md` shows review or extraction backlog |
@@ -127,7 +126,11 @@ The system supports two modes, toggled with `!super` (stored in `knowledge_base.
 
 **default** leaves the routine work to Python (NLP enrichment, entity matching, lint) and asks the agent for reflection and audit on a schedule.
 
-**super** tells the agent to spend tokens freely: substantive annotations and semantic entity checks when it writes pages, importance with reasoning, reflection as soon as a little has changed, and `!review` offered at session start when `review/needs-ai-decision/` has items (it starts after the owner's yes). The scripts change only the reflection trigger; the rest is agent behavior read from `mode_profiles.super` in `kb.config.yml`.
+**super** adds substantive annotations, entity checks, importance reasoning
+and earlier reflection. Offer `!review` if `STATUS.md` shows items in
+`needs-ai-decision` and start after the owner's yes. Both modes use the same
+catalog and startup budget. Scripts change only the reflection trigger.
+For other settings consult `mode_profiles.super` in `kb.config.yml` as needed.
 
 > ⚠️ **Super mode** can drain a daily token budget in a single active session. Use only with unlimited AI plans.
 

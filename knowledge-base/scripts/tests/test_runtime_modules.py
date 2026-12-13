@@ -365,9 +365,18 @@ def test_profile_review_claim_matches_the_folder_policy(tmp_path: Path):
 # --- 08_PORTABLE ----------------------------------------------------------------
 
 
-def test_portable_module_points_at_packs_not_a_monolith():
-    """I19: 08 sent agents to .repomix/output.xml, which pack mode never builds."""
+def test_portable_module_points_at_the_catalog_and_keeps_xml_in_compatibility_notes():
+    """A sibling project's AGENTS.md should never tell it to preload packs."""
     text = _text("08_PORTABLE.md")
+    project = _blocks(_section(text, "## Plugging into a working project"), "markdown")[0]
+    for needle in ("../knowledge-base/.repomix/INDEX.md", "STATUS.md",
+                   "kb_catalog.py find", "kb_catalog.py read"):
+        assert needle in project
+    for needle in (".xml", "routing-table.md", "catalog.jsonl", "PACKS_STATUS.md"):
+        assert needle not in project
+    assert "kb_catalog.py list --under" in text
+    assert "read PATH --offset N" in text
+    assert "--text" in text
     for line in text.splitlines():
         if "output.xml" in line:
             assert "legacy" in line, line
@@ -380,6 +389,13 @@ def test_portable_module_points_at_packs_not_a_monolith():
     root_pack = getattr(kb_reindex, "ROOT_PACK", None)
     if root_pack is not None:
         assert f"`{root_pack}.xml`" in text
+
+
+def test_audit_covers_sections_without_xml_and_retains_source_checks():
+    audit = _flat(_section(_text("07_INTERACTION_LOOP.md"), "## `!audit`"))
+    assert "kb_catalog.py list --under" in audit
+    assert "`file:line`" in audit and "short quote" in audit
+    assert "XML pack mode" in audit and "CROSS_PACK__request.md" in audit
 
 
 def test_moving_a_base_leaves_machine_local_state_and_installs_extras():

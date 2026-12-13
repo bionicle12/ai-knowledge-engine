@@ -32,7 +32,7 @@ The visual above is the actual storage model, not a conceptual cloud architectur
 - `raw/`, `processed/`, `review/`, and `interactions/` stay out of the generated AI index and, by default, out of git.
 - `knowledge/` contains reviewed, reusable Markdown and is safe to index.
 - `assets-index/` holds searchable descriptions while original binaries remain private.
-- `.repomix/*.xml` are rebuildable context packs (core + one per knowledge section), not the source of truth.
+- `.repomix/INDEX.md` is a table of contents capped at 4 KiB. Source text stays in Markdown.
 
 ## Choose your path
 
@@ -42,7 +42,7 @@ The visual above is the actual storage model, not a conceptual cloud architectur
 | Best for | Giving an agent a reliable project map | Building a long-lived personal or team knowledge system |
 | You get | Domain-pack indexing with token ceilings, secret checks, hardened Git hooks (commit, push, pull/merge, rebase, branch checkout) | Raw-first ingest, NLP, provenance, review queues, reflection, linting, watchers |
 | Typical setup | About 5 minutes | About 30 minutes |
-| Runtime | Repomix + Node.js | Python pipeline + an indexer; Repomix is the included default |
+| Runtime | Repomix + Node.js | Python with a local catalog. Repomix is optional for XML |
 
 If you only need better code context, start with Lite. Choose Full when decisions, source material, recurring work, or cross-session learning should become durable knowledge.
 
@@ -125,9 +125,18 @@ Original material is preserved before interpretation. Conversion, NLP metadata, 
 
 The baseline pipeline runs on local files and CPU. It does not require a separate SaaS account, database, or pipeline API key. Optional AI operations use the coding agent you already brought to the project.
 
-### The index is replaceable
+### Finding a passage in a large base
 
-Repomix works out of the box, but indexing is an adapter boundary. The durable layer is ordinary Markdown plus explicit metadata, links, and provenance.
+Sessions start with a short section list and status. Search paths and titles,
+then use `--text` for a literal match inside a book or slide description.
+Read one excerpt at the offset returned by the search.
+
+```bash
+python3 scripts/kb_catalog.py find "typography" --under knowledge/library --text
+python3 scripts/kb_catalog.py read knowledge/library/design.md --offset 12000
+```
+
+[Catalog and XML modes](knowledge-base/05_INDEX.md) · [Upgrade an existing base](docs/UPGRADING.md#moving-an-existing-base-to-the-catalog)
 
 ## How it works
 
@@ -141,7 +150,7 @@ processed/               Markdown + extraction metadata, never indexed;
 knowledge/               clean linked notes, indexed
 assets-index/            searchable descriptions of binary assets
     ↓  context indexer
-.repomix/*.xml           rebuildable AI context packs (each under a token ceiling)
+.repomix/INDEX.md        section counts and lookup commands (4 KiB maximum)
 STATUS.md                what is pending, rewritten by every reindex, read at session start
 ```
 
@@ -183,7 +192,7 @@ These commands are messages to your AI agent, not shell commands.
 | `!reflect` | Synthesize higher-level patterns from accumulated knowledge | ~15K tokens |
 | `!meta-review` | Find recurring patterns across saved session summaries not reviewed yet | ~5–15K tokens |
 | `!review` | Resolve items waiting in review queues and extract the converted files still waiting in `processed/` | ~5–30K tokens |
-| `!audit` | Deep review for contradictions and gaps — one pack at a time, in a fresh session, findings need `file:line` and a quote | ~5–20K tokens per pack |
+| `!audit` | Review one section in batches. Findings need `file:line` and a quote | Depends on scope |
 | `!heal` | Catch up a base after an upgrade: collect what is still wrong, apply the safe fixes, walk the rest one item at a time | ~0–40K tokens |
 | `!refactor` | Trim the instructions: audit `AGENTS.md` line by line, stop for your decisions, then rewrite from them | ~5–40K tokens |
 | `!profile-review` | Ask what is missing or stale in what the base knows about you, three questions at a time | ~5–15K tokens |
@@ -517,7 +526,7 @@ ai-knowledge-engine/
 | Component | Minimum | Needed for |
 |---|---:|---|
 | Python | 3.11+ | Full-mode ingest, NLP, linting, watchers, and health checks |
-| Node.js | 20+ | Included Repomix indexer |
+| Node.js | 20+ | Lite or optional XML packs |
 | Git | Any recent version | Versioning and optional hooks |
 | AI coding agent | Markdown + file and shell access | Guided deployment and AI-assisted commands |
 
@@ -530,7 +539,7 @@ The instructions are designed for Claude, Codex, GPT, Gemini, Cursor, and other 
 - This repository is a deployment template, not a hosted application or sync service.
 - The agent does not remember the knowledge base automatically; each new session must load `AGENTS.md`.
 - Local-first storage protects against an external service by default, but repository permissions, backups, and model-provider data policies remain your responsibility.
-- Repomix security checks reduce accidental secret inclusion; they are not a replacement for secret management or a security audit.
+- Catalog and Repomix secret checks reduce accidental secret inclusion; they are not a replacement for secret management or a security audit.
 - AI review and reflection can be expensive in `super` mode and should be enabled deliberately.
 
 ## Documentation

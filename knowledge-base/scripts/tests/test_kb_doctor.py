@@ -274,6 +274,54 @@ def test_repomix_missing_without_fallback_is_an_error(tmp_path: Path, monkeypatc
     assert kb_doctor.check_repomix(root).severity == "ok"
 
 
+def test_catalog_doctor_needs_no_node_or_repomix(tmp_path: Path, monkeypatch):
+    root, _codex = _healthy_base(tmp_path)
+    config = root / "kb.config.yml"
+    config.write_text("index:\n  mode: catalog\n", encoding="utf-8")
+    monkeypatch.setattr(kb_doctor.shutil, "which", _which(set()))
+    checks = _by_name(kb_doctor.run_all_checks(root, skip_nlp=True))
+    assert checks["index:catalog"].severity == "warn"
+    assert "--index-only" in checks["index:catalog"].message
+    assert not {"index:packs", "index:repomix", "repomix:config"}.intersection(checks)
+    assert not (root / ".repomix").exists()
+
+    # A config is optional, but invalid ignore rules must not pass unnoticed.
+    (root / "repomix.config.json").write_text("{", encoding="utf-8")
+    checks = _by_name(kb_doctor.run_all_checks(root, skip_nlp=True))
+    assert checks["repomix:config"].severity == "error"
+
+    config.write_text("index:\n  mode: catalog\n  enabled: false\n", encoding="utf-8")
+    checks = _by_name(kb_doctor.run_all_checks(root, skip_nlp=True))
+    assert "index:catalog" not in checks
+    assert checks["index:repomix"].severity == "error"
+
+
+def test_catalog_doctor_verifies_the_actual_build(tmp_path: Path, monkeypatch):
+    import kb_reindex
+
+    root, _codex = _healthy_base(tmp_path)
+    (root / "kb.config.yml").write_text("index:\n  mode: catalog\n", encoding="utf-8")
+    monkeypatch.setattr(kb_doctor.shutil, "which", _which(set()))
+    (root / "knowledge").mkdir()
+    assert kb_reindex.index_only(root) == 0
+    assert kb_doctor.check_catalog(root).severity == "ok"
+    (root / "knowledge" / "note.md").write_text("# A note\n", encoding="utf-8")
+    assert kb_doctor.check_catalog(root).severity == "error"
+    assert kb_reindex.index_only(root) == 0
+    assert kb_doctor.check_catalog(root).severity == "ok"
+
+    output = root / ".repomix"
+    for name in ("catalog.jsonl", "INDEX.md", "manifest.json"):
+        path = output / name
+        data = path.read_bytes()
+        path.write_bytes(b"x" * 4097 if name == "INDEX.md" else b"{")
+        result = kb_doctor.check_catalog(root)
+        assert result.severity == "error" and "--index-only" in result.message, name
+        path.write_bytes(data)
+    (output / "manifest.json").write_text('{"mode":"catalog","error":"failed"}', encoding="utf-8")
+    assert kb_doctor.check_catalog(root).severity == "error"
+
+
 def _packs_status(root: Path, rows: str) -> Path:
     status = root / ".repomix" / "PACKS_STATUS.md"
     status.parent.mkdir(parents=True, exist_ok=True)

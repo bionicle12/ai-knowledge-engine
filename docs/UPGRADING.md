@@ -27,10 +27,8 @@ The engine layer of the base, and nothing else:
 | `knowledge-base/NN_*.md` and `knowledge-base/README.md` | `kb-docs/` |
 | managed blocks of `knowledge-base/templates/AGENTS.md.template` (`AI-KE:VIEW`, `AI-KE:INDEX`, `AI-KE:STATUS`) | the same blocks in `AGENTS.md` |
 
-It also appends the `index:` section to `kb.config.yml` when a base has none
-(pack-based index, see `kb-docs/05_INDEX.md`) and sets `instructions_version`.
-Every `kb.config.yml` change is a line edit: comments and the rest of the
-file stay as they are.
+It also migrates the index settings and sets `instructions_version`.
+Line edits preserve comments and other settings in `kb.config.yml`.
 
 The git hook itself is not touched: `shell/install-hooks.sh` installed a copy
 of `shell/hooks/post-commit` into the repository's hooks folder. When that copy
@@ -47,6 +45,41 @@ Catch-up that is not a file copy — new `kb.config.yml` sections such as
 `media:` and `sync:`, the `sync/` workspace, moving old root-level
 `17_REFACTOR.md` / `18_HEAL.md` into `kb-docs/` — is done by heal from the
 `MIGRATIONS.md` entries (see [After the file sync: heal](#after-the-file-sync-heal)).
+
+## Moving an existing base to the catalog
+
+The default startup file is `.repomix/INDEX.md`. It points to the local
+catalog so the agent can look up just the sources needed for a question.
+Each computer builds its own generated index.
+
+| Existing `index` settings in `kb.config.yml` | Upgrade action |
+|---|---|
+| Section absent or empty | Add an enabled section with `mode: catalog`, `packs: auto` and `window_profile: "256k"` |
+| Enabled, no mode, `packs: auto` or no `packs` key | Add `mode: catalog` and keep existing settings |
+| Explicit mode, explicit list of packs or `enabled: false` | Keep that choice |
+
+Set `mode: packs` under `index:` before the upgrade to keep building automatic
+XML packs. To switch back later, set the same key and rebuild. The Codex
+profile defaults to 256k when missing. Heal preserves explicit profiles.
+For a nonempty inline YAML mapping such as `index: {packs: auto}`, add
+`mode: catalog` or `mode: packs` inside the braces and run the upgrade again
+if the line editor reports that it cannot safely insert the key.
+
+When the index scripts or managed `INDEX` block await a merge, the old index
+settings stay in place. Resolve the listed items and run the upgrade again.
+Earlier `AGENTS.md` templates also asked the agent to read the profile,
+principles and voice folders outside this block. The `agents-index-startup`
+item in `!heal` points out those lines for review.
+
+With auto-heal enabled, a missing or stale catalog is built during upgrade.
+If you use `--no-heal` or `heal.auto_apply: false`, run
+`python3 scripts/kb_reindex.py --index-only` in the base
+(`python scripts\kb_reindex.py --index-only` on Windows).
+An automatic catalog rebuild that fails verification leaves an item in
+`review/needs-heal/HEAL_PLAN.md` and exits with code 2. Resolve the cause
+and repeat the upgrade. Check `.repomix/INDEX.md` and use the lookup commands in
+`kb-docs/05_INDEX.md`. Start a fresh session to pick up the revised
+`AGENTS.md` without carrying previously loaded material forward.
 
 ## First upgrade
 
@@ -181,7 +214,7 @@ What a new file depends on, so that it waits with it:
   customized script does not keep most of `kb-docs/` out.
 
 The managed `AGENTS.md` blocks wait the same way for the scripts they describe
-(`VIEW` → `kb_view.py`, `INDEX` → `kb_reindex.py`, `STATUS` → `kb_status.py`,
+(`VIEW` → `kb_view.py`, `INDEX` → `kb_reindex.py` and `kb_catalog.py`, `STATUS` → `kb_status.py`,
 plus any script named in the block): the row says `held` and the block is left
 as it is.
 
@@ -334,8 +367,11 @@ reported as healed:
 
 1. collect findings (lint and doctor run once; again only after an auto fix
    was applied);
-2. `--apply auto` unless `heal.auto_apply: false`;
-3. write `review/needs-heal/HEAL_PLAN.md` with the remaining items;
+2. `--apply auto` unless `heal.auto_apply: false` or a pending merge holds
+   back `kb_heal.py` or `kb_reindex.py`. In those cases the plan remains
+   available without running an older script's automatic fixes.
+3. write `review/needs-heal/HEAL_PLAN.md` with the remaining items and
+   refresh the enabled status file.
 4. print a summary and `→ next: скажи агенту "!heal"`.
 
 `--no-heal` skips all of it — no detect, no plan, no summary; the run prints
@@ -372,10 +408,11 @@ missing `.gitignore` lines, moves pristine root-level `17_REFACTOR.md` /
 `18_HEAL.md` into `kb-docs/`, backfills the extraction registry, moves
 `keybert` into `requirements-nlp.txt`, adds the line-ending rules to
 `.gitattributes`, renames the old session flag `redacted:` to
-`redaction_required:` and rebuilds stale packs. Every file it
-edits is copied into `.kb-backups/` first (`kb_heal.py --rollback` undoes the
-run and keeps files edited since; rebuilt packs are regenerated, not backed
-up); re-running it changes nothing the second time. The plan then lists as an
+`redaction_required:` and rebuilds the catalog or stale packs. Heal backs
+up edited files in `.kb-backups/` before applying changes. Running
+`kb_heal.py --rollback` undoes the run and preserves files edited since.
+Generated indexes can be rebuilt and stay out of these backups.
+The plan then lists as an
 assisted item any `AGENTS.md` / `START_HERE.md` / `KNOWLEDGE_STRUCTURE.md`
 references that still point at the old module places. The assisted and human
 buckets are walked with the

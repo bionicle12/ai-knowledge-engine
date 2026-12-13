@@ -136,7 +136,7 @@ is closed: nothing open at this stage or below.
 | 2 | **hygiene** | L1 lint errors (broken links, duplicate slugs, expired `valid_until`, missing frontmatter fields), `.new` sidecars, missing command rows and other pre-0.16 lines in `AGENTS.md` / `START_HERE.md` / `KNOWLEDGE_STRUCTURE.md` / `DATA_PLACEMENT_EXAMPLES.md`, the meta-review backlog of old session summaries | Low, local, reversible |
 | 3 | **measure** | Create `eval/QUESTIONS.md`, take the before-heal baseline; `CLAUDE.md` bridge | None, but needs the owner |
 | 4 | **trim** | `!refactor` on `AGENTS.md` (`kb-docs/17_REFACTOR.md`; the refactor restores its own backup, `--verify` does not undo it) | **High** — only after stage 3 |
-| 5 | **content** | Profile review, instructions review, `!audit` by pack | Medium, expensive |
+| 5 | **content** | Profile review, instructions review, `!audit` by section | Medium, expensive |
 
 Heal moves the stage itself. The plan's stage is the configured
 `heal.stage`, advanced past every stage that has nothing open;
@@ -160,14 +160,19 @@ nothing to repair.
 
 | Bucket | Who | Examples |
 |--------|-----|----------|
-| **auto** | Script, no questions | Missing `instructions_lint:` / `heal:` / `instructions_review:` / `media:` / `sync:` sections, `window_profile: 400k` for Codex, `eval/results/` and `sync/` folders, missing `.gitignore` lines for `.kb-state/`, `STATUS.md` and backups, pristine root-level `17_REFACTOR.md` / `18_HEAL.md` moved into `kb-docs/`, the extraction-registry backfill of old ingest metadata, `keybert` moved to `requirements-nlp.txt`, stale packs rebuilt, the line-ending rules added to `.gitattributes`, the old session flag `redacted:` renamed to `redaction_required:` |
-| **assisted** | AI + one human decision per item | Broken wikilinks, duplicate slugs, expired pages, merge `.new` sidecars, wrap `AI-KE:INVARIANT`, private folders missing from `.gitignore`, a root-level module with local edits, module references in `AGENTS.md` / `START_HERE.md` / `KNOWLEDGE_STRUCTURE.md` that lead nowhere since the modules live in `kb-docs/` (`18_HEAL.md` → `kb-docs/18_HEAL.md`), the 0.16 `AGENTS.md` rows and rules, old `START_HERE.md` / `KNOWLEDGE_STRUCTURE.md` / `DATA_PLACEMENT_EXAMPLES.md` text, ingest metadata without `raw_category:` (the owner names each file's `raw/` folder), a hand-written git hook, a pre-0.16 `shell/finalize.sh` that can delete the base, session summaries without `meta_reviewed:`, an auto step this base cannot take (the reason is shown), doctor errors, `lint:crashed` / `doctor:crashed` when a check stops with an error (the rest of the plan is still built) |
+| **auto** | Script, no questions | Missing `instructions_lint:` / `heal:` / `instructions_review:` / `media:` / `sync:` sections, `eval/results/` and `sync/` folders, missing `.gitignore` lines for `.kb-state/`, `STATUS.md` and backups, pristine root-level `17_REFACTOR.md` / `18_HEAL.md` moved into `kb-docs/`, the extraction-registry backfill of old ingest metadata, `keybert` moved to `requirements-nlp.txt`, stale catalogs or packs rebuilt, the line-ending rules added to `.gitattributes`, the old session flag `redacted:` renamed to `redaction_required:` |
+| **assisted** | AI + one human decision per item | Broken wikilinks, duplicate slugs, expired pages, merge `.new` sidecars, wrap `AI-KE:INVARIANT`, private folders missing from `.gitignore`, a root-level module with local edits, module references in `AGENTS.md` / `START_HERE.md` / `KNOWLEDGE_STRUCTURE.md` that lead nowhere since the modules live in `kb-docs/` (`18_HEAL.md` → `kb-docs/18_HEAL.md`), the 0.16 `AGENTS.md` rows and rules, obsolete startup instructions to load whole folders, old `START_HERE.md` / `KNOWLEDGE_STRUCTURE.md` / `DATA_PLACEMENT_EXAMPLES.md` text, ingest metadata without `raw_category:` (the owner names each file's `raw/` folder), a hand-written git hook, a pre-0.16 `shell/finalize.sh` that can delete the base, session summaries without `meta_reviewed:`, an auto step this base cannot take (the reason is shown), doctor errors, `lint:crashed` / `doctor:crashed` when a check stops with an error (the rest of the plan is still built) |
 | **human** | Owner only | Three eval questions, `CLAUDE.md` bridge, a nested or moved `.venv`, sign-off on a trimmed `AGENTS.md`, profile and instructions review, manual `MIGRATIONS.md` steps |
 
 An auto step becomes **assisted**, with the reason, when this base cannot
 take it: a `kb.config.yml` section in flow style (`index: {…}`), a
 `scripts/kb_ingest.py` older than 0.16 for the extraction backfill, no
-`scripts/kb_reindex.py` for stale packs.
+`scripts/kb_reindex.py` for a stale index.
+
+Keep an explicit `index.window_profile` intact. The default XML pack budget
+uses `256k`. In catalog mode, check that `.repomix/INDEX.md` and `STATUS.md`
+are the only startup reads after `AGENTS.md`. Preserve the owner's rules
+when reconciling old instructions with the managed `INDEX` block.
 
 `.gitignore` lines are appended only to an existing `.gitignore`. A git
 repository without one is an assisted item (copy `templates/.gitignore.template`

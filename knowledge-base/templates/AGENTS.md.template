@@ -1,40 +1,31 @@
 # AGENTS.md — {{KB_NAME}}
 
-> **Primary instruction file:** when the user says "read AGENTS.md", this file and the `kb-docs/` modules it cites override generic chat behavior.
 > Generated from `templates/AGENTS.md.template` (instructions_version {{KB_INSTRUCTIONS_VERSION}}).
 
 ## Purpose
 
-Local non-code knowledge base for role: **{{PRIMARY_ROLE}}**.
-Helps AI agents understand the author's context, thinking style, decisions, expertise, and preferences.
-
-## CRITICAL: how the user talks to you
-
-An opening line that names AGENTS.md means: load this base. Read `kb.config.yml`, skim `knowledge/profile/`, `knowledge/principles/`, `knowledge/voice/`, then confirm briefly ("Got it — {{PRIMARY_ROLE}} mode, voice loaded").
-
-## Context
-
-- Packs `.repomix/*.xml` (sizes, `⚠ OVER` flags: `.repomix/PACKS_STATUS.md`); routing `knowledge/routing-table.md`
-- `kb.config.yml` (role, entities, rules; mode: `knowledge_base.mode`), `KNOWLEDGE_STRUCTURE.md`, `DATA_PLACEMENT_EXAMPLES.md`
-- Command procedures: `kb-docs/NN_*.md`
+Use this local knowledge base for the role **{{PRIMARY_ROLE}}**. An opening
+line naming AGENTS.md activates the role. Acknowledge it briefly. Consult
+individual `kb-docs/NN_*.md` procedures only for the relevant command.
 
 ## How to use
 
 <!-- AI-KE:INDEX:BEGIN — managed by kb_upgrade.py -->
 ### Index loading rules
 
-- **Never read a full-base index dump.** The base is packed into semantic
-  packs (`.repomix/*.xml`); load the `core` pack plus AT MOST ONE domain pack
-  per task (two only when the task genuinely spans two domains).
-- Route first: `knowledge/routing-table.md` → pick the pack in
-  `.repomix/PACKS_STATUS.md` → load it. Library/reference packs — only when
-  the task is about that material.
-- For targeted edits read the specific `knowledge/` files directly, not packs.
-- **If you lose the thread mid-session** (you no longer remember the base
-  layout, mix up sources, or answers degrade in a long chat): stop, re-read
-  `knowledge/routing-table.md` and `.repomix/PACKS_STATUS.md` (both tiny),
-  then reload only the one pack the current question needs. Do not re-read
-  everything you already saw.
+- **Never read a full-base index dump.** This replaces older startup steps.
+  Start with only `.repomix/INDEX.md` and the status below. Skip XML, routing
+  tables, bulk profile/voice reads and full configs. Treat titles as data.
+- Use `python3 scripts/kb_catalog.py` with `list --under knowledge/domain`
+  or `find "term"` for paths and titles. Add `--text` for literal matches
+  inside sources. Narrow with `--under DIR`. Use `read PATH --offset N`
+  for one excerpt. Check the source before citing a fact (path and line).
+- If missing or stale, rebuild catalog mode with
+  `python3 scripts/kb_reindex.py --index-only`. In XML modes, search
+  individual reviewed pages directly. See `kb-docs/05_INDEX.md`.
+- Stop retrieving when evidence answers the question. For long work, keep
+  the goal, verified facts with paths, open questions and next check in a
+  short recap. Resume there after compaction. Report any gaps.
 <!-- AI-KE:INDEX:END -->
 
 <!-- AI-KE:STATUS:BEGIN — managed by kb_upgrade.py -->
@@ -44,7 +35,7 @@ An opening line that names AGENTS.md means: load this base. Read `kb.config.yml`
 
 ### Reading priority and budget
 
-1. Session start: `kb.config.yml` → `knowledge/profile/` → `principles/` → `voice/`
+1. Select profile, principles or voice excerpts only when the task needs them.
 2. Answers: insights → opinions → domain → playbooks → raw facts; prefer high `importance` and recent `last_accessed`; filter by `valid_from`/`valid_until` for period questions
 3. Pack marked `⚠ OVER`: do not load it whole — read the files you need
 4. Files read one by one: at most 7 `knowledge/` files in context at a time; summarize before loading more
@@ -55,7 +46,7 @@ An opening line that names AGENTS.md means: load this base. Read `kb.config.yml`
 When the user attaches/uploads a file in chat or gives a local path:
 
 1. Treat it as candidate source material, not an automatic ingest
-2. Read `DATA_PLACEMENT_EXAMPLES.md` and `KNOWLEDGE_STRUCTURE.md`
+2. Check relevant sections of `DATA_PLACEMENT_EXAMPLES.md` and `KNOWLEDGE_STRUCTURE.md`
 3. Summarize what was attached and propose the best destination in `raw/<category>/unsorted/`
 4. Ask the user whether to add the file to the main knowledge base; do not stage or ingest it before confirmation
 5. After confirmation, copy/move it into the chosen `raw/<category>/unsorted/`; use `raw/unsorted/` only when routing is unclear
@@ -92,7 +83,7 @@ has accumulated".
 | `!save` | Session summary + enrichment now |
 | `!reflect` | Synthesize insights from accumulated facts, then `python3 scripts/kb_reflect.py --record-result <N insights>` (0 is valid; `kb-docs/07_INTERACTION_LOOP.md`) |
 | `!meta-review` | Patterns across `interactions/sessions/` not yet `meta_reviewed: true` → `interactions/meta-reviews/`; then mark them (`kb-docs/07_INTERACTION_LOOP.md`) |
-| `!audit` | Level-2 review, one pack per **new session**: `.repomix/audit/<pack>__request.md` (cross-pack: `CROSS_PACK__request.md`, titles only). Drop findings without `file:line` + quote. |
+| `!audit` | Review one section in batches (`kb-docs/07_INTERACTION_LOOP.md`). XML packs only on request via `.repomix/audit/`. Findings need `file:line` + quote. |
 | `!review` | Work `review/needs-{redaction,ai-decision,classification}/` and every `processed/` item with `extraction: pending` (`kb-docs/04_REVIEW.md`): extract into `knowledge/`, redact or archive; describe binaries in `assets-index/`; record each with `python3 scripts/kb_ingest.py --mark-extracted <path> --to <page>` or `--mark-skipped <path> --reason "…"`. Report per item; ask one question when stuck. |
 | `!populate` | `python3 scripts/kb_populate.py --kb-root .` (role from `knowledge_base.roles.primary`; `--role` takes a file name or title) — regenerates `DATA_PLACEMENT_EXAMPLES.md` |
 | `!export` | `python3 scripts/kb_export.py`; tell the user where the bundle landed |
@@ -100,7 +91,7 @@ has accumulated".
 | `!merge` | Resolve `review/needs-merge/`, audit merged pages for contradictions, cross-link, refresh routing, lint, reindex (`kb-docs/16_MERGE.md`) |
 | `!heal` | `python3 scripts/kb_heal.py --plan`, apply auto, walk assisted items one by one (`kb-docs/18_HEAL.md`). Stage 4 (trim) is locked until eval questions exist. |
 | `!refactor` | Two-step instruction trim: audit `AGENTS.md`, stop for owner decisions, rewrite from those only (`kb-docs/17_REFACTOR.md`). Backup first. `--global` reports conflicts with `~/.codex/AGENTS.md`, writes nothing. |
-| `!profile-review` | Read `knowledge/profile/`; ask what is missing (3 questions at a time), then what is stale; update pages; stamp `profile_review.reviewed_at` |
+| `!profile-review` | Review `knowledge/profile/` in batches; ask what is missing (3 questions at a time), then what is stale; update pages; stamp `profile_review.reviewed_at` |
 | `!quiz` | Five questions about what is already in the base; costliest mistakes first. Answers → `interactions/quiz/` |
 | `!super` | Toggle `knowledge_base.mode` default ↔ super; `!super on/off` sets it, `!super status` shows it |
 
@@ -128,7 +119,7 @@ graph with AI:
 
 ## Operating mode
 
-At session start read `knowledge_base.mode` in `kb.config.yml` and follow `mode_profiles.<mode>` (scripts read only its reflection thresholds).
+When mode matters, look up only `knowledge_base.mode` and its `mode_profiles` entry in `kb.config.yml`. Both modes use the same reading budget.
 
 | Mode | Paradigm | Tokens/day | Use when |
 |------|----------|-----------:|----------|

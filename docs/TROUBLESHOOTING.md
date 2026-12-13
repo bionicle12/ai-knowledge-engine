@@ -210,7 +210,15 @@ Common causes: NLP model crash, disk full, killed by OOM. Restart with `--verbos
 
 ## Repomix
 
-### `repomix: command not found`
+### Catalog unavailable or a new page is missing
+
+In `index.mode: catalog`, run `python3 scripts/kb_reindex.py --index-only`
+from the base, then `python3 scripts/kb_doctor.py`. Check the ignore rules
+and the secret scan count in `.repomix/INDEX.md`. A changed source needs
+a rebuild before its text can be returned. Use `find "term" --text` when
+the term occurs only in the body. See [the catalog guide](../knowledge-base/05_INDEX.md).
+
+### `repomix: command not found` (optional XML modes)
 
 ```bash
 npm install -g repomix

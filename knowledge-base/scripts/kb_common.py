@@ -163,7 +163,7 @@ DEFAULT_LIFECYCLE_BY_FOLDER = {
     "profile": "permanent",
     "principles": "permanent",
 }
-DEFAULT_WATCH_DIRS = ("raw/*/unsorted/", "knowledge/")
+DEFAULT_WATCH_DIRS = ("raw/*/unsorted/", "knowledge/", "assets-index/")
 
 REQUIRED_INVARIANT_IDS = frozenset({"forbidden", "language"})
 
@@ -568,6 +568,29 @@ def _opt(section: dict[str, Any], key: str, default: Any) -> Any:
     if isinstance(converted, float) and not math.isfinite(converted):
         return default  # .nan / .inf would silently disable every size limit
     return converted
+
+
+class RepomixConfigError(ValueError):
+    """repomix.config.json exists but cannot serve as the base config."""
+
+
+def base_repomix_config(root: Path) -> dict:
+    """The base ``repomix.config.json`` (``{}`` when there is none).
+
+    Raises :class:`RepomixConfigError` when it exists but is not a JSON
+    object: an unreadable base config stops the build instead of silently
+    dropping its ignore list.
+    """
+    cfg_path = root / "repomix.config.json"
+    if not cfg_path.is_file():
+        return {}
+    try:
+        data = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RepomixConfigError(f"repomix.config.json is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise RepomixConfigError("repomix.config.json: the top level is not a JSON object")
+    return data
 
 
 def load_config(root: Path | None = None) -> KbConfig:
@@ -2269,6 +2292,8 @@ __all__ = [
     "state_dir",
     "yaml_load",
     "load_config",
+    "base_repomix_config",
+    "RepomixConfigError",
     "compute_source_hash",
     "read_text_auto",
     "atomic_write_bytes",

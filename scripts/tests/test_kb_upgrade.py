@@ -756,6 +756,15 @@ def test_heal_collects_again_only_after_an_applied_auto_fix(tmp_path: Path, monk
     assert (base / "plan-written").read_text() == "no findings"
 
 
+def test_unmerged_heal_only_writes_a_plan(tmp_path: Path, monkeypatch, capsys):
+    base = _fake_heal_base(tmp_path, monkeypatch)
+    (up.SRC_SCRIPTS_DIR / "kb_heal.py").write_text("# new heal\n", encoding="utf-8")
+    assert up.main(["--kb-root", str(base)]) == 2
+    assert "Heal plan only" in capsys.readouterr().out
+    assert (base / "plan-written").read_text() == "x"
+    assert not (base / "stamped-version").exists()
+
+
 def test_a_crashing_base_heal_is_reported_and_blocks_the_bump(tmp_path: Path, monkeypatch, capsys):
     """Q6: an inconsistent base must not be reported as healed."""
     base = _fake_heal_base(
@@ -1018,6 +1027,7 @@ def test_block_merge_is_requested_once_and_the_upgrade_converges(tmp_path: Path,
 
     assert up.main(["--kb-root", str(base), "--no-heal"]) == 2
     assert sidecar.read_text(encoding="utf-8") == f"{INDEX}\n"
+    assert "index" not in _config(base)  # Don't retire the files that local rules still use.
     assert "AI merge required" in capsys.readouterr().out
     assert _config(base)["instructions_version"] == "0.7.0"   # blocks never hold the bump
     assert up.main(["--kb-root", str(base), "--no-heal"]) == 2   # merge still pending
@@ -1031,6 +1041,7 @@ def test_block_merge_is_requested_once_and_the_upgrade_converges(tmp_path: Path,
     assert up.main(["--kb-root", str(base), "--no-heal"]) == 0
     assert not sidecar.exists()
     assert merged in agents.read_text(encoding="utf-8")
+    assert _config(base)["index"]["mode"] == "catalog"
     assert "the reference was merged" in capsys.readouterr().out
 
     # A copy of the reference that turns up again later is a leftover, not a
@@ -1145,10 +1156,132 @@ def test_ensure_index_section_appends_once_and_keeps_comments(tmp_path: Path):
     text = cfg.read_text(encoding="utf-8")
     assert text.startswith("# my notes\nknowledge_base:\n  name: t   # keep me\n")
     assert yaml.safe_load(text)["index"]["packs"] == "auto"
+    assert yaml.safe_load(text)["index"]["mode"] == "catalog"
     assert "see kb-docs/05_INDEX.md" in text   # D5: the base has no root-level modules
     assert up.kb_config_index_state(tmp_path) == "present"
     assert up.ensure_index_section(tmp_path, dry_run=False) == "skipped (present)"
     assert cfg.read_text(encoding="utf-8") == text
+
+
+@pytest.mark.parametrize("packs", ["", "  packs: auto  # keep\r\n"])
+def test_catalog_migration_preserves_existing_index_options_and_newlines(tmp_path: Path, packs: str):
+    cfg = tmp_path / "kb.config.yml"
+    text = (
+        '\ufeffindex:\r\n  enabled: true\r\n  window_profile: "400k" # chosen\r\n'
+        + packs + '  # mode: packs\r\nprivate_setting: untouched\r\n'
+    )
+    cfg.write_bytes(text.encode())
+    assert "would add index.mode: catalog" in up.ensure_index_section(tmp_path, dry_run=True)
+    assert cfg.read_bytes() == text.encode()
+    assert "added index.mode: catalog" in up.ensure_index_section(tmp_path, dry_run=False)
+    expected = text.replace("private_setting:", '  mode: "catalog"\r\nprivate_setting:')
+    assert cfg.read_bytes() == expected.encode()
+    assert up.ensure_index_section(tmp_path, dry_run=False) == "skipped (present)"
+    assert cfg.read_bytes() == expected.encode()
+
+
+@pytest.mark.parametrize("settings", [
+    "  mode: packs\n  packs: auto",
+    "  mode: custom",
+    "  enabled: false\n  packs: auto",
+    "  packs: [{name: work, include: [knowledge/work/**]}]",
+    "  packs: []",
+])
+def test_catalog_migration_respects_deliberate_index_choices(tmp_path: Path, settings: str):
+    cfg = tmp_path / "kb.config.yml"
+    text = f"index:\n{settings}\n"
+    cfg.write_text(text, encoding="utf-8")
+    assert up.ensure_index_section(tmp_path, dry_run=False) == "skipped (present)"
+    assert cfg.read_text(encoding="utf-8") == text
+
+
+def test_inline_automatic_packs_are_reported_without_rewriting(tmp_path: Path, monkeypatch, capsys):
+    _setup_fake_repo(tmp_path, monkeypatch)
+    base = _base(tmp_path, extra="index: {packs: auto}  # my config\n")
+    before = (base / "kb.config.yml").read_bytes()
+    for flags in (["--dry-run"], []):
+        assert up.main(["--kb-root", str(base), "--no-heal", *flags]) == 2
+        out = capsys.readouterr().out
+        assert "flow-style" in out and "Set index.mode" in out
+        assert (base / "kb.config.yml").read_bytes() == before
+
+
+def test_catalog_waits_for_customized_builder_before_switching(tmp_path: Path, monkeypatch, capsys):
+    repo = _setup_fake_repo(tmp_path, monkeypatch)
+    scripts = repo / "knowledge-base" / "scripts"
+    (scripts / "kb_catalog.py").write_text("CATALOG = 1\n", encoding="utf-8")
+    (scripts / "kb_reindex.py").write_text("import kb_catalog\n", encoding="utf-8")
+    base = _base(tmp_path, extra="index:\n  packs: auto\n")
+    (base / "scripts" / "kb_catalog.py").write_text("# local changes\n", encoding="utf-8")
+    args = ["--kb-root", str(base), "--no-heal"]
+    assert up.main(args) == 2
+    assert "catalog migration held until kb_catalog.py" in capsys.readouterr().out
+    assert _config(base)["index"] == {"packs": "auto"}
+    assert "AI-KE:INDEX" not in (base / "AGENTS.md").read_text(encoding="utf-8")
+    assert up.main([*args, "--accept", "kb_catalog.py"]) == 0
+    assert _config(base)["index"] == {"mode": "catalog", "packs": "auto"}
+    assert "AI-KE:INDEX" in (base / "AGENTS.md").read_text(encoding="utf-8")
+
+
+def test_read_agents_after_upgrade_starts_with_bounded_navigation(tmp_path: Path):
+    """An old opening-line rule survives as user-owned text. The new managed
+    block overrides that rule and heal points to it for assisted cleanup."""
+    opening = (
+        'When asked to "read AGENTS.md", skim `knowledge/profile/`, '
+        '`knowledge/principles/`, `knowledge/voice/`.\n'
+    )
+    base = _base(
+        tmp_path, agents=opening, extra=(
+            "index:\n  primary_agent: codex\n  packs: auto\n"
+            "  window_profile: 256k\n  npx_fallback: false\n"
+        ),
+    )
+    page = base / "knowledge" / "profile" / "background.md"
+    page.parent.mkdir(parents=True)
+    page.write_text("# Profile\n\n" + "Long personal history. " * 20_000, encoding="utf-8")
+    assert up.main(["--kb-root", str(base), "--dry-run"]) == 0
+    assert "mode" not in _config(base)["index"]
+    assert not (base / ".repomix" / "INDEX.md").exists()
+    assert up.main(["--kb-root", str(base)]) == 0
+
+    index = _config(base)["index"]
+    assert index["mode"] == "catalog" and index["window_profile"] == "256k"
+    agents = (base / "AGENTS.md").read_text(encoding="utf-8")
+    assert agents.startswith(opening)
+    rules = " ".join(up.extract_managed_blocks(agents)["INDEX"].split())
+    assert "replaces older startup steps" in rules
+    assert ".repomix/INDEX.md" in rules and "scripts/kb_catalog.py" in rules
+    assert "load the `core` pack" not in rules
+    plan = (base / "review" / "needs-heal" / "HEAL_PLAN.md").read_text(encoding="utf-8")
+    assert "agents-index-startup" in plan and "AGENTS.md lines 1" in plan
+    assert "!heal" in (base / "STATUS.md").read_text(encoding="utf-8")
+    start = (base / ".repomix" / "INDEX.md").read_bytes()
+    assert len(start) <= 4096 and b"Long personal history." not in start
+    assert not list((base / ".repomix").glob("*.xml"))
+    rows = (base / ".repomix" / "catalog.jsonl").read_text(encoding="utf-8")
+    assert "knowledge/profile/background.md" in rows
+
+
+def test_upgrade_surfaces_failed_auto_catalog_build(tmp_path: Path, capsys):
+    base = _base(tmp_path, extra="index:\n  packs: auto\n  npx_fallback: false\n")
+    config = base / "repomix.config.json"
+    config.write_text("{bad", encoding="utf-8")
+    assert up.main(["--kb-root", str(base)]) == 2
+    assert "Catalog is still unavailable" in capsys.readouterr().out
+    assert _config(base)["instructions_version"] == "0.0.0"
+    config.write_text("{}", encoding="utf-8")
+    assert up.main(["--kb-root", str(base)]) == 0
+    assert (base / ".repomix" / "INDEX.md").is_file()
+
+
+def test_catalog_build_waits_when_auto_heal_is_disabled(tmp_path: Path):
+    base = _base(tmp_path, extra="heal:\n  auto_apply: false\n")
+    assert up.main(["--kb-root", str(base)]) == 0
+    assert _config(base)["index"]["mode"] == "catalog"
+    assert not (base / ".repomix" / "INDEX.md").exists()
+    plan = (base / "review" / "needs-heal" / "HEAL_PLAN.md").read_text(encoding="utf-8")
+    assert "packs-stale" in plan
+    assert "--index-only" in (base / "STATUS.md").read_text(encoding="utf-8")
 
 
 def test_bump_keeps_the_trailing_comment(tmp_path: Path):

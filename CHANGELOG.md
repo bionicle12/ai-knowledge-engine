@@ -26,6 +26,19 @@ loss, privacy leaks and non-converging upgrades found by the 2026-09-23 audit
 `kb_upgrade.py` and heal (`MIGRATIONS.md`, section 0.16.0).
 
 ### Added
+- **Local table of contents for large knowledge bases.** The default
+  `index.mode: catalog` builds a 4 KiB maximum `.repomix/INDEX.md`. The
+  separate metadata catalog supports paginated lookup, literal text search
+  and bounded reads with source locations via `scripts/kb_catalog.py`.
+  Indexing uses Python locally. XML modes remain available.
+  The `!reflect` procedure uses `--json --brief` to omit the page backlog.
+  See the [context measurements](docs/CATALOG_EVALUATION.md).
+- **Existing bases.** `kb_upgrade.py` migrates automatic packs, keeps explicit
+  choices and updates the managed startup instructions. Heal flags obsolete
+  preload rules and preserves an explicit 256k profile. Watchers in new
+  installations also cover `assets-index/`. See [upgrading](docs/UPGRADING.md#moving-an-existing-base-to-the-catalog).
+  **Translation impact.** Russian README and affected runtime and deployment
+  modules updated alongside English. Refresh their source revisions after commit.
 - **`STATUS.md` hand-off** (`scripts/kb_status.py`). It lists only what needs
   attention: review, merge and heal queues, the extraction backlog, files stuck
   in `raw/**/unsorted/`, reflection due, index problems, sessions awaiting

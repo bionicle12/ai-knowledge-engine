@@ -8,6 +8,7 @@ import re
 import sys
 import time
 import types
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -84,7 +85,7 @@ def _healthy_base(tmp_path: Path, **cfg_extra) -> Path:
     settings = {
         "instructions_lint": {"agents_max_bytes": 10240},
         "heal": {"auto_apply": True, "stage": 1, "assisted_batch": 20},
-        "instructions_review": {"reviewed_at": "2026-08-23"},
+        "instructions_review": {"reviewed_at": date.today().isoformat()},
         "index": {"primary_agent": "cursor", "window_profile": "256k"},
         "media": {"stt": {"enabled": True}},
         "sync": {"label": "kb"},
@@ -299,14 +300,71 @@ def test_repeated_auto_with_no_work_creates_no_backup_or_log_entry(tmp_path: Pat
     assert (root / "log.md").read_text(encoding="utf-8") == log_before
 
 
-def test_apply_auto_sets_codex_window_profile(tmp_path: Path):
+@pytest.mark.parametrize("profile", ["200k", "256k", "400k", "1m"])
+def test_apply_auto_preserves_explicit_codex_window_profile(tmp_path: Path, profile: str):
     root = _base(
         tmp_path,
-        index={"primary_agent": "codex", "window_profile": "256k"},
+        index={"primary_agent": "codex", "window_profile": profile},
     )
-    kb_heal.apply_auto(root, migrations_text=MIGRATIONS_FIXTURE)
+    applied = kb_heal.apply_auto(root, migrations_text=MIGRATIONS_FIXTURE)
     cfg = yaml.safe_load((root / "kb.config.yml").read_text(encoding="utf-8"))
-    assert cfg["index"]["window_profile"] == "400k"
+    assert cfg["index"]["window_profile"] == profile
+    assert "codex-window-profile" not in _ids(applied)
+
+
+def test_heal_flags_old_session_preload_in_unmanaged_lines(tmp_path: Path):
+    root = _healthy_base(tmp_path)
+    agents = root / "AGENTS.md"
+    body = (
+        "An opening line means: skim `knowledge/profile/`, `knowledge/principles/`, `knowledge/voice/`.\n"
+        "| `!profile-review` | Read `knowledge/profile/` |\n"
+        "1. Session start: `kb.config.yml` → `knowledge/profile/` → `principles/` → `voice/`\n"
+        "  packs (`.repomix/*.xml`); load the `core` pack plus AT MOST ONE domain pack\n"
+    )
+    agents.write_text(body, encoding="utf-8")
+    item = _by_id(kb_heal.collect_findings(root, migrations_path=REPO / "MIGRATIONS.md"))["agents-index-startup"]
+    assert item.bucket == "assisted" and item.stage == 2
+    assert item.detail.endswith("AGENTS.md lines 1, 3, 4")
+    assert "INDEX" in item.fix
+    kb_heal.apply_auto(root, migrations_text="")
+    assert agents.read_text(encoding="utf-8") == body
+
+
+def test_catalog_migration_requires_complete_verified_catalog(tmp_path: Path, monkeypatch):
+    import kb_catalog
+    import kb_reindex
+
+    root = _base(tmp_path, index={"mode": "catalog"})
+    assert kb_heal._packs_stale(root)
+    packs = root / ".repomix"
+    packs.mkdir()
+    (packs / "core.xml").write_text("<pack/>", encoding="utf-8")
+    manifest = packs / "manifest.json"
+    manifest.write_text('{"mode":"packs"}', encoding="utf-8")
+    assert kb_heal._packs_stale(root)
+    manifest.write_text('{"mode":"catalog"}', encoding="utf-8")
+    (packs / "INDEX.md").write_text("# Title", encoding="utf-8")
+    assert kb_heal._packs_stale(root)
+    assert kb_reindex.index_only(root) == 0
+    assert not kb_heal._packs_stale(root)
+    complete = manifest.read_bytes()
+    manifest.write_text('{"mode":"catalog", "error":"failed"}', encoding="utf-8")
+    assert kb_heal._packs_stale(root)
+    manifest.write_bytes(complete)
+
+    checks = []
+    verify = kb_catalog.verify
+
+    def count_check(root):
+        checks.append(root)
+        verify(root)
+
+    monkeypatch.setattr(kb_catalog, "verify", count_check)
+    (root / "knowledge").mkdir()
+    (root / "knowledge" / "new.md").write_text("# Added\n", encoding="utf-8")
+    findings = _ids(kb_heal.collect_findings(root, migrations_text=""))
+    assert "packs-stale" in findings and "doctor:index:catalog" not in findings
+    assert checks == [root]
 
 
 def test_apply_auto_writes_backup(tmp_path: Path):
@@ -585,7 +643,7 @@ def test_codex_window_profile_is_inserted_without_dropping_comments(tmp_path: Pa
     assert "codex-window-profile" in _ids(applied)
     for comment in _comments(TEMPLATE_LIKE):
         assert comment in after
-    assert yaml.safe_load(after)["index"]["window_profile"] == "400k"
+    assert yaml.safe_load(after)["index"]["window_profile"] == "256k"
 
 
 def test_agents_max_bytes_edits_the_real_key_and_converges(tmp_path: Path):
@@ -1605,6 +1663,7 @@ def test_fresh_templates_need_no_0_16_catch_up(tmp_path: Path):
     found = _ids(kb_heal.collect_findings(root, migrations_text=""))
     assert not {
         "agents-md-0-16",
+        "agents-index-startup",
         "base-docs-0-16",
         "populate-notes-marker",
         "gitattributes-line-endings",

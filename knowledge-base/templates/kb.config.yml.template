@@ -119,6 +119,7 @@ autorun:
   watch_dirs:
     - "raw/*/unsorted/"
     - "knowledge/"
+    - "assets-index/"
   debounce_raw_seconds: 5
   debounce_knowledge_seconds: 2
   auto_nlp: true
@@ -198,6 +199,8 @@ indexer:  # deprecated: the `index:` section replaced it
 # kb-docs/05_INDEX.md
 index:
   enabled: true
+  mode: catalog  # local TOC + bounded reads. Use packs for optional full-text XML.
+  # The remaining settings are for XML builds only.
   # primary_agent: "codex"  # codex | cursor | claude-code
   window_profile: "256k"  # 400k | 256k | 200k | 1m
   # pack_token_ceiling: 80000

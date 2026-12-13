@@ -20,12 +20,16 @@ Manual `./shell/reindex.sh` after every change is friction — and friction mean
 
 ### What `scripts/kb_watch.py` does
 
-It watches the folders in `autorun.watch_dirs` (default `raw/*/unsorted/` and `knowledge/`). Entries under `raw/` are ingest inboxes; `raw/*/unsorted/` includes the catch-all `raw/unsorted/`. Any other entry is watched for `.md` edits.
+In `autorun.watch_dirs`, entries under `raw/` are ingest inboxes. The pattern
+`raw/*/unsorted/` includes the catch-all `raw/unsorted/`. Other entries
+track Markdown edits. New bases include `knowledge/` and `assets-index/`.
+On older bases that omit `assets-index/`, add it and restart the watcher
+or run `python3 scripts/kb_reindex.py --index-only` after manual edits there.
 
 | Event | Wait | Action |
 |-------|------|--------|
 | New file in an inbox (nested folders included) | the file stays unchanged for `debounce_raw_seconds` (5) | the ready files are ingested together — `kb_ingest.py` with up to 100 paths per call (`--no-nlp` when `auto_nlp: false`) — then one `kb_reindex.py --no-ingest` |
-| `.md` page created, edited, moved or deleted under `knowledge/` | `debounce_knowledge_seconds` (2) of quiet | `kb_lint.py --quick` (`auto_lint_on_change`), then `kb_reindex.py --no-ingest` (`auto_reindex_on_change`) |
+| Watched `.md` page created, edited, moved or deleted | `debounce_knowledge_seconds` (2) of quiet | `kb_lint.py --quick` (`auto_lint_on_change`), then `kb_reindex.py --no-ingest` (`auto_reindex_on_change`) |
 | Watcher start | — | files already waiting in the inboxes are queued like new ones |
 
 - **Never handed to ingest:** names matching `ingest.ignore_globs` (`.DS_Store`, `~$*`, `*.part`, `*.tmp`, …).
@@ -98,7 +102,7 @@ bash shell/install-hooks.sh   # once per clone: .git/hooks/ is not versioned
 Hard-earned hook rules (each one is a real production failure), in case you write your own hook:
 
 1. `post-commit` does not fire on `git pull`, merge or rebase. After those, run `./shell/reindex.sh` (or install the same hook as `post-merge` / `post-rewrite` yourself).
-2. Git GUIs and IDEs run hooks with a bare `PATH` — delegate to `kb_reindex.py`, which *reports* a missing repomix instead of silently skipping.
+2. Git GUIs and IDEs may run hooks with a bare `PATH`. Catalog builds need only the base's Python environment. XML builds also need Repomix.
 3. A plain `... &` background job is killed by SIGHUP when the hook exits — use `nohup` and redirect output to a log file.
 4. Hooks must never block git: always `exit 0`.
 5. Keep hook sources in the repo (`shell/hooks/`) and document the one-command install after clone.
@@ -180,11 +184,11 @@ Were there changes?       -  -  -  -  -  -  -  -  ✓  -   ...
 | `!view` | Start or reopen the local read-only graph viewer | `python3 scripts/kb_view.py --background` |
 | `!status` | Show what needs attention | `python3 scripts/kb_status.py --print` |
 | New file in `raw/*/unsorted/` or `raw/unsorted/` | Ingest (+ NLP) → Reindex | `./shell/watcher.sh` |
-| Edit in `knowledge/` | Quick lint + Reindex | `./shell/watcher.sh` |
+| Edit in watched `knowledge/` or `assets-index/` | Quick lint + Reindex | `./shell/watcher.sh` |
 | Git commit | Index + `STATUS.md` (`kb_reindex.py --hook`) | git hook |
 | `!save` in AI session | Session capture (with enrichment) → Reindex | AI agent |
 | `!reflect` | Reflection: insight generation (~15K tokens), then `kb_reflect.py --record-result N` | AI agent |
-| `!audit` | Per-pack L2 review from `.repomix/audit/<pack>__request.md` | AI agent |
+| `!audit` | L2 review by section and page (`kb-docs/07_INTERACTION_LOOP.md`) | AI agent |
 | `!profile-review` | Interview `knowledge/profile/` (3 questions at a time) | AI agent |
 | `!quiz` | Five questions about what is already in the base; costliest mistakes first | AI agent |
 | `!heal` | Catch-up after upgrade (`kb_heal.py --plan` / `--apply auto`) | AI agent |
@@ -204,6 +208,7 @@ autorun:
   watch_dirs:                       # raw/… entries = ingest inboxes; others = .md edits
     - "raw/*/unsorted/"
     - "knowledge/"
+    - "assets-index/"
   debounce_raw_seconds: 5           # a new file must stay unchanged this long
   debounce_knowledge_seconds: 2     # quiet time after knowledge/ edits
   auto_nlp: true                    # false: the watcher ingests with --no-nlp

@@ -92,6 +92,9 @@ def test_02_phase0_and_phase1_commands_work_as_written(tmp_path: Path):
     assert (base / "kb-docs" / "18_HEAL.md").is_file()
     assert (base / "kb-docs" / "README.md").is_file()
     assert (base / ".gitattributes").is_file() and (base / ".gitignore").is_file()
+    assert (base / "repomix.config.json").read_bytes() == (
+        KIT / "templates" / "repomix.config.json.template"
+    ).read_bytes()
     assert (base / "shell" / "install-hooks.sh").is_file()
     assert (base / "requirements.txt").is_file()
 
@@ -111,6 +114,19 @@ def test_02_phase0_and_phase1_commands_work_as_written(tmp_path: Path):
     config = yaml.safe_load((base / "kb.config.yml").read_text(encoding="utf-8"))
     role = yaml.safe_load((KIT / "examples" / f"{ROLE}.yml").read_text(encoding="utf-8"))
     assert list(config["entities"]) == list(role["entities"])
+
+    # Finish: a new catalog should work before finalize or any raw ingest.
+    assert config["index"]["mode"] == "catalog"
+    assert config["index"]["window_profile"] == "256k"
+    assert "assets-index/" in config["autorun"]["watch_dirs"]
+    build = "python3 knowledge-base/scripts/kb_reindex.py --root knowledge-base --index-only"
+    assert build in _section(text, "## Finish the deployment")
+    result = _py(project, build)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (base / "STATUS.md").is_file()
+    assert 0 < (base / ".repomix/INDEX.md").stat().st_size <= 4096
+    assert (base / ".repomix/catalog.jsonl").is_file()
+    assert not list((base / ".repomix").glob("*.xml"))
 
 
 def test_02_creates_the_base_gitignore_even_when_the_project_has_one():
@@ -170,9 +186,12 @@ def test_02_finishes_only_after_modules_03_to_18():
 
 
 def test_deploy_docs_do_not_point_at_a_monolithic_index():
-    """Packs replaced .repomix/output.xml; the docs still sent agents there."""
+    """The compact default applies to every agent, including Codex."""
     for name, text in DOCS.items():
         assert ".repomix/output.xml" not in text, name
+        assert "window_profile: 400k" not in text, name
+    for name in ("00_OVERVIEW.md", "02_INIT.md", "README.md"):
+        assert ".repomix/INDEX.md" in DOCS[name], name
 
 
 def test_versions_come_from_kb_common_not_a_missing_version_file():
@@ -266,9 +285,7 @@ def test_02_tree_and_placeholders_match_the_kit():
 
 
 def test_deployed_config_stays_small(tmp_path: Path):
-    """Residual budget: the agent reads kb.config.yml at every session start.
-    The config template's long comments moved into kb-docs/ modules; keep a
-    deployed config (template + a role's entities) under 10 KB."""
+    """Keep the deployed config small for editing, even with role entities."""
     template = KIT / "templates" / "kb.config.yml.template"
     roles = sorted((KIT / "examples").glob("*.yml"))
     assert roles
@@ -284,7 +301,7 @@ def test_deployed_config_stays_small(tmp_path: Path):
 
 
 # Deploy-time reading: modules the deploying agent reads in full (02 Phase 3).
-DEPLOY_READ_BUDGET = 182_000
+DEPLOY_READ_BUDGET = 162_000
 # README + every module, all copied into kb-docs/. A soft ceiling: raise it on
 # purpose when a module has to grow, not by accident.
 MODULES_BUDGET = 282_000
@@ -299,6 +316,7 @@ def test_02_phase3_splits_modules_into_deploy_and_runtime_reading():
     deploy = {n.strip() for n in full.group(1).split(",")}
     runtime = set(re.findall(r"^- (\d\d) — ", phase3, re.M))
     assert deploy.isdisjoint(runtime)
+    assert "05" in runtime  # XML compatibility details are optional at setup.
     assert deploy | runtime == {f"{n:02d}" for n in range(3, 19)}
     read = [KIT / "README.md"] + [
         path for path in sorted(KIT.glob("[0-9][0-9]_*.md"))

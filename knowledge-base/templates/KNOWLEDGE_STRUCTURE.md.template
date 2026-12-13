@@ -12,7 +12,7 @@
 ├── KNOWLEDGE_STRUCTURE.md      # ← you are here
 ├── DATA_PLACEMENT_EXAMPLES.md  # "Got this file → put it here" (per role)
 ├── kb.config.yml               # Config: role, entities, mode, rules
-├── repomix.config.json         # Indexer config
+├── repomix.config.json         # Ignore rules and optional XML configuration
 ├── requirements*.txt           # Python dependencies (base, NLP, media)
 ├── STATUS.md                   # Pending work, rewritten by every reindex (not versioned)
 ├── log.md                      # Operations log, appended by the scripts
@@ -97,19 +97,24 @@
 │   ├── backups/                # Pre-import snapshots
 │   └── reports/                # Merge reports
 │
-└── .repomix/                   # 🚫 Generated index (rebuilt by every reindex)
-    ├── core.xml, <section>.xml # Context packs, each under a token ceiling
-    ├── PACKS_STATUS.md         # Pack sizes and ⚠ OVER / FAILED flags
-    └── audit/                  # !audit briefs, one per pack
+└── .repomix/                   # 🚫 Local generated index in catalog mode
+    ├── INDEX.md                # Section overview, up to 4 KiB
+    ├── catalog.jsonl           # Page metadata for scripts/kb_catalog.py
+    └── manifest.json           # Build state
 ```
 
-## What is indexed vs. what is not
+## Catalog coverage
+
+After `AGENTS.md`, start with `.repomix/INDEX.md` and `STATUS.md`. Use
+`scripts/kb_catalog.py` to list, find and read selected pages. Leave
+`catalog.jsonl` and the manifest to the scripts. In optional XML pack
+mode, `.repomix/PACKS_STATUS.md` reports pack sizes and build issues.
 
 | Layer | Indexed? | Reason |
 |-------|---------|--------|
-| `knowledge/**/*.md` | ✅ Yes | Clean, distilled knowledge (`_archive/` excluded) |
-| `assets-index/**/*.md` | ✅ Yes | Searchable descriptions of binary assets |
-| `KNOWLEDGE_STRUCTURE.md`, `DATA_PLACEMENT_EXAMPLES.md`, `README.md`, `kb.config.yml` | ✅ Yes (core pack) | Agent context |
+| `knowledge/**/*.md` | ✅ Metadata | Curated pages excluding archives and routing files |
+| `assets-index/**/*.md` | ✅ Metadata | Pointers to Markdown descriptions of binary assets |
+| `KNOWLEDGE_STRUCTURE.md`, `DATA_PLACEMENT_EXAMPLES.md`, `README.md`, `kb.config.yml` | 🚫 No | Consult individual sections or settings when needed |
 | `AGENTS.md` | 🚫 No | Already in every session's system prompt |
 | `raw/**` | 🚫 No | Unprocessed, possibly sensitive |
 | `processed/**` | 🚫 No | Intermediate stage, not curated |
@@ -176,7 +181,7 @@ the agent, never instructions to it.
 ### `assets/` ↔ `assets-index/`
 
 For every binary file in `assets/`, there's a Markdown description in `assets-index/<type>.md`.
-The description goes into the index; the binary doesn't.
+Search them with `python3 scripts/kb_catalog.py find "term" --under assets-index --text`.
 
 ### `eval/` — before/after probes for instruction edits
 

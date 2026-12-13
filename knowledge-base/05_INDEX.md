@@ -1,11 +1,94 @@
-# 05 — Indexing and Repomix
+# 05 — Finding knowledge without loading the library
 
-> Configure the Repomix index: what is indexed, what is excluded, how it auto-updates.
->
-> **Reference template:** `knowledge-base/templates/repomix.config.json.template`. The agent copies it to the deployed base root as `repomix.config.json` and parameterizes if needed.
-> **Reference scripts:** `knowledge-base/scripts/kb_reindex.py` (the pipeline and the index build), `knowledge-base/scripts/kb_status.py` (`STATUS.md`) and the thin wrapper `knowledge-base/shell/reindex.sh`, copied into `scripts/` and `shell/` of the deployed base.
+## Default catalog
 
----
+At session start, follow `AGENTS.md`. Read only `.repomix/INDEX.md` and the
+short `STATUS.md` if enabled. The index lists section paths and page counts
+within **4,096 UTF-8 bytes**, independent of the context window or number of
+books. If there are more sections, the last line tells you how to continue.
+The cap covers the index file. Client instructions, tool wrappers, chat history
+and answers use their own space.
+
+The default in `templates/kb.config.yml.template` is:
+
+```yaml
+index:
+  enabled: true
+  mode: catalog
+```
+
+From the deployed base root (use `python` on Windows):
+
+```bash
+python3 scripts/kb_reindex.py --index-only
+python3 scripts/kb_catalog.py list --sections
+python3 scripts/kb_catalog.py list --under knowledge/library --limit 5
+python3 scripts/kb_catalog.py find "typography"
+python3 scripts/kb_catalog.py find "typography" --under assets-index --text
+python3 scripts/kb_catalog.py read assets-index/presentations.md --offset 12000
+```
+
+Use the path and offset returned for your own material. `--root DIR` goes
+before the subcommand. A typical lookup works as follows.
+
+1. `list` shows paths, titles and file sizes. `find` matches a literal,
+   case-insensitive substring in paths or titles. Both return at most 4,096
+   bytes, ten results by default. Use `--limit 1…50` and the returned
+   `--skip N` to page through results. Scope either command with
+   `--under DIR` or `--under PATH`. To browse one level deeper, use
+   `list --sections --under knowledge/library`.
+2. If the title gives little away, add `--text` to search the actual files
+   locally. Hits give a line and a starting offset near the match. No passage
+   is sent to the agent until requested. You get one hit per page. Repeat
+   with `--under PATH` for all occurrences within that page.
+3. `read PATH` returns up to 8,192 bytes including the path, first line
+   number and continuation. Offsets count decoded characters from zero,
+   after normalizing line endings. This works even for a single long line.
+   Verify claims against excerpts. Cite the source path and line. If you
+   need more evidence, follow a specific link or look up a second source.
+4. For a long task, keep a short summary of the goal, constraints, evidence,
+   unresolved items and next verification. After compaction, resume there.
+   Stop searching once the answer is supported. Report any gaps. These
+   rules also apply in Persistent mode. They require no model API call.
+
+`kb_catalog.py` stores only paths, short titles (frontmatter `title`, H1 or
+filename), sizes and hashes in `.repomix/catalog.jsonl`. Leave this file and
+the machine manifest on disk. A reindex walks the eligible files, reuses
+unchanged metadata by hash and drops deleted or excluded pages. `--force`
+rescans all entries. A failed build blocks lookups. Rebuild after a manual
+change if the watcher is off or its scope omits the edited path. The reader
+checks the page hash before showing text. `kb_doctor.py` verifies the whole
+catalog including added pages.
+
+Only reviewed Markdown under `knowledge/` and descriptions under
+`assets-index/` qualify. The catalog skips routing pages, hidden paths,
+`_archive/`, top-level knowledge folders starting with `_`, symlinks,
+the status file and hits from `kb_common.find_secrets`. The overview counts
+withheld files. Never put secrets in file names or titles. Raw originals,
+processed text, review queues, interactions and binaries stay outside this
+index even when an XML privacy option is enabled.
+
+Catalog builds use the exclusions in `.gitignore`, `.ignore`,
+`.repomixignore` and optional `repomix.config.json` (`ignore.customPatterns`).
+Use simple globs with `*`, `?`, character classes or `**` directories.
+Negations cannot undo exclusions. Expand braces and extended globs into
+separate rules. An invalid configuration stops the build. Neither Node.js
+nor Repomix is needed.
+
+## Existing installations and XML compatibility
+
+Run the central `scripts/kb_upgrade.py --kb-root DIR` on each machine. Use
+`--dry-run` to preview. It adds catalog mode for unconfigured bases and
+automatic packs, preserves explicit modes, disabled indexes and manual pack
+lists, and updates the managed startup rules. Resolve any local edits listed
+by the updater or `!heal`. Start a fresh session after the upgrade. Old XML
+copies can still contain private text and are inactive in catalog mode.
+
+Set `index.mode: packs` to continue building XML. Before migration, an
+enabled `index:` without a mode still selects packs. No `index:` section
+or `index.enabled: false` retains the historical monolith. In either XML
+mode look up individual reviewed pages directly. Reserve full packs for
+an explicit review. The sections below describe the optional XML builder.
 
 ## Principle: clean data only
 
@@ -13,9 +96,6 @@ The Repomix index contains **only**:
 - `knowledge/**/*.md` — extracted knowledge
 - `assets-index/**/*.md` — descriptions of binary files
 - Meta files: `KNOWLEDGE_STRUCTURE.md`, `DATA_PLACEMENT_EXAMPLES.md`
-  (not `README.md`: the base has none of its own, and a project README at the
-  root stays out of the packs; not `kb.config.yml`: `AGENTS.md` has the agent
-  read it directly at session start, so a packed copy would cost its tokens twice)
 
 **Not indexed:** `raw/`, `processed/`, `assets/`, `review/`, `interactions/`, `setup/`, `scripts/`, **and `AGENTS.md`** — it is already loaded into every session's system prompt; indexing it charges its tokens twice.
 
@@ -37,25 +117,19 @@ Files matching them are never pack members, not even in token estimates.
 
 ---
 
-## Principle: packs, not a monolith
+## Optional XML packs
 
-A single `.repomix/output.xml` stops working the moment the base grows: a
-base with a library of reference books easily passes 150–250K tokens, which
-no longer fits a 256K context window *before the session even starts*, and
-"read the index for broad context" turns into context poisoning. Long chats
-then degrade — the model visibly "loses the thread".
-
-So the index is built as **semantic packs**, each under a token ceiling:
+Pack ceilings only affect XML builds.
 
 | Window profile | Pack ceiling |
 |---------------|-------------|
-| `400k` (Codex) | 120K |
-| `256k` (Cursor / conservative default) | 80K |
+| `400k` | 120K |
+| `256k` (default) | 80K |
 | `200k` | 60K |
 | `1m` (Claude Code 1M) | 150K |
 
 - `core.xml` — author profile, principles, voice, routing tables, the two meta
-  files. Small by design; always safe to load.
+  files. It can grow as large as the profile and all routing tables combined.
 - One pack per `knowledge/` section (`domain.xml`, `insights.xml`, …). The
   names `core`, `aux` and `knowledge-root` are reserved: a section called
   `knowledge/core/` is packed as `knowledge-core.xml` and never overwrites
@@ -75,10 +149,6 @@ So the index is built as **semantic packs**, each under a token ceiling:
   estimates; agents read it instead of hardcoded numbers (details below).
 - `.repomix/audit/<pack>__request.md` — `!audit` brief per pack (new session,
   `file:line` + quote required) plus `CROSS_PACK__request.md` (titles only).
-
-The agent's loading rule (already in the AGENTS.md template): route via
-`knowledge/routing-table.md`, then load `core` plus **at most one** domain
-pack per task.
 
 Configuration lives in the `index:` section of `kb.config.yml`
 (see `templates/kb.config.yml.template`): `window_profile`, optional
@@ -230,7 +300,7 @@ so the steps and messages never drift. A full run:
    when `autorun.consolidation_on_reindex` is true (default) —
    `kb_reflect.py --check-threshold`; on `THRESHOLD_MET` it runs
    `kb_reflect.py --generate`, which logs the reflection request in `log.md`;
-5. index (packs, or the legacy monolith);
+5. index (catalog, optional packs or legacy monolith);
 6. `STATUS.md` (below).
 
 | Flag | Effect |
@@ -240,7 +310,7 @@ so the steps and messages never drift. A full run:
 | `--no-ingest` | Skip ingest (the watcher uses it: it has just ingested). |
 | `--no-index` | Skip the index (step 5). |
 | `--index-only` | Index + `STATUS.md` only. |
-| `--force` | Rebuild every pack, fresh or not. |
+| `--force` | Rescan all catalog metadata or rebuild every XML pack. |
 | `--hook` | Git-hook mode, see below. |
 
 Exit status: `0` when every step that ran succeeded; `1` when `kb_ingest.py`
@@ -291,7 +361,7 @@ so the file stays under 20 lines:
 | review queues / merge queue / extraction pending / stuck in unsorted | `kb_ingest.collect_status()` (`kb_ingest.py --status`); `review/needs-merge/` is the merge queue (`!merge` resolves it, `!review` leaves it alone), every other `review/needs-*` folder but `needs-heal` a review queue |
 | reflection due | `kb_reflect.check()` — decision `THRESHOLD_MET` |
 | heal | the `<!-- heal-summary: … -->` comment on the first line of `review/needs-heal/HEAL_PLAN.md` (written by `kb_heal.py`); without that comment, the number of files waiting in `review/needs-heal/`. That folder is never listed among the review queues: `!heal` resolves it, not `!review` |
-| index | `.repomix/manifest.json`: packs over the ceiling, `FAILED`, `STALE` ("not rebuilt"), files repomix left out of a built pack (`left_out`, "left out by repomix"); `index: not built` when the whole build stopped; in legacy mode `index: legacy output.xml FAILED` / `not rebuilt (repomix unavailable)` / `OVER ceiling` |
+| index | In catalog mode a missing or incomplete build prompts `--index-only`. For XML, `.repomix/manifest.json` lists packs over the ceiling, `FAILED`, `STALE` ("not rebuilt"), files repomix left out of a built pack (`left_out`, "left out by repomix"); `index: not built` when the whole build stopped; in legacy mode `index: legacy output.xml FAILED` / `not rebuilt (repomix unavailable)` / `OVER ceiling` |
 | sessions awaiting meta-review | `interactions/sessions/**/*.md` without `meta_reviewed: true` in the frontmatter |
 | lint | `.kb-state/lint-summary.json` written by `kb_lint.py` |
 
@@ -403,14 +473,10 @@ When `knowledge/` holds > 50 files, a flat index becomes a context dump. Routing
 - → [[rt/auth]] for authentication infrastructure
 ```
 
-### Agent navigation
+These pages remain available for manual browsing. Their sizes vary.
+Use the bounded catalog for agent lookups.
 
-1. Reads `routing-table.md` (~20 lines)
-2. Picks the right topic → jumps to a routing page
-3. Finds concrete pages → reads them
-4. **3 hops** instead of reading the entire index
-
-Every reindex (step 2, `kb_route.py`) regenerates `knowledge/routing/<section>.md` for each
+A full or quick reindex (step 2, `kb_route.py`) regenerates `knowledge/routing/<section>.md` for each
 non-empty section and an auto-managed block (`<!-- AUTO-ROUTING:BEGIN -->` … `END`) inside
 `routing-table.md`; the AI agent maintains everything outside that block. Lint verifies that all
 routing-table links are valid.

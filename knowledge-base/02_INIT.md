@@ -117,14 +117,10 @@ sketches, not more form fields.
    - If yes — after finalize, install the post-commit hook with
      `bash shell/install-hooks.sh` ("Finish the deployment", step 5)
 
-5. **Which agent is primary?** Set `index.primary_agent` and `index.window_profile`
-   in `kb.config.yml` from the answer:
-   - **Codex** → `primary_agent: codex`, `window_profile: 400k`
-   - **Cursor** → `primary_agent: cursor`, `window_profile: 256k`
-   - **Claude Code** → `primary_agent: claude-code`; `window_profile: 1m` if
-     they use a 1M-window model, otherwise `256k`. `finalize.sh` then writes
-     the one-line `CLAUDE.md` (`@AGENTS.md`) without asking — Claude Code
-     does not read `AGENTS.md` on its own.
+5. **Which agent is primary?** Set `index.primary_agent` to `codex`, `cursor`
+   or `claude-code`. For Claude Code, `finalize.sh` writes `CLAUDE.md` with
+   `@AGENTS.md`. Keep `index.mode: catalog` for all three. The optional XML
+   packs use `window_profile: 256k` unless the owner specifies another budget.
 
 6. **What three questions will you ask this base most often?** Write
    `eval/QUESTIONS.md` from `templates/eval/QUESTIONS.md.template`. For each
@@ -153,6 +149,7 @@ cp setup/[0-9][0-9]_*.md setup/README.md knowledge-base/kb-docs/
 cp setup/templates/requirements*.txt knowledge-base/
 cp setup/templates/.gitignore.template knowledge-base/.gitignore
 cp setup/templates/.gitattributes.template knowledge-base/.gitattributes
+cp setup/templates/repomix.config.json.template knowledge-base/repomix.config.json
 ```
 
 (PowerShell: the same with `Copy-Item -Recurse` / `Remove-Item -Recurse`.)
@@ -247,7 +244,7 @@ knowledge-base/
 ├── sync/                       # Cross-base import/export (NOT indexed; 16_MERGE.md)
 │   └── inbox/, outbox/, applied/, backups/, reports/
 │
-└── .repomix/                   # Index packs, written by kb_reindex.py (see 05_INDEX.md)
+└── .repomix/                   # INDEX.md + local catalog built by kb_reindex.py
 ```
 
 The base has no `README.md` of its own: `START_HERE.md` is the owner's entry
@@ -286,7 +283,7 @@ Only the edited keys are shown; the real file keeps every section and comment of
 ```yaml
 knowledge_base:
   name: "personal-professional-kb"
-  mode: "default"            # default | super — the only place the mode lives
+  mode: "default"            # default | super — controls the agent's work
   language: "en"
   index_policy: "clean-knowledge-only"
 
@@ -389,12 +386,13 @@ reports a page without them). This lets the AI agent:
 Continue with `03_PIPELINE.md` … `18_HEAL.md` **in order** and configure what
 each one needs. Do not jump to the finish before module 18.
 
-Read in full the modules that set the base up now: 03, 05, 06, 09, 10, 11, 12,
+Read in full the modules that set the base up now: 03, 06, 09, 10, 11, 12,
 13, 14. The other modules describe work that runs later from `kb-docs/`, and
 their defaults need no deployment step. Read only their opening summary, and
 read the whole module when the owner wants that work now or its command runs:
 
 - 04 — `!review`
+- 05 — catalog queries, ignore rules and optional XML packs
 - 07 — commands, modes, `!save` (`AGENTS.md` already carries the command table)
 - 08 — using the base from other projects
 - 15 — audio, video, scans, archives (read it in full when the owner named such files in Phase 0)
@@ -426,7 +424,9 @@ Module 14 (initial population) needs, in this order:
    the user reads after deployment.
 2. **Generate `eval/QUESTIONS.md`** from `templates/eval/QUESTIONS.md.template`
    using the three typical questions from mandatory Q6. Leave `eval/results/` empty.
-3. **Run the doctor:** `python3 knowledge-base/scripts/kb_doctor.py --root knowledge-base`.
+3. **Build the index** with `python3 knowledge-base/scripts/kb_reindex.py --root knowledge-base --index-only`.
+   In catalog mode, check for `.repomix/INDEX.md` and `STATUS.md` in the base.
+   Run `python3 knowledge-base/scripts/kb_doctor.py --root knowledge-base`.
    It **passes when it exits 0** — warnings are allowed (read them and fix what
    is cheap); errors are not. Fix and re-run until it exits 0.
 4. **Run `bash setup/shell/finalize.sh`** (on Windows: from Git Bash) — the kit's
@@ -460,14 +460,13 @@ Module 14 (initial population) needs, in this order:
    first.
 5. **Git (mandatory Q4 = yes):** from the (now flat) project root run
    `bash shell/install-hooks.sh`. It installs `shell/hooks/post-commit`, which
-   refreshes the index packs and `STATUS.md` in the background after each commit
+   refreshes the index and `STATUS.md` in the background after each commit
    (details: `kb-docs/13_AUTORUN.md`). A different hook that was already there
    (the owner's, or an edited copy of ours) is moved to
    `post-commit.backup-<timestamp>`. To keep the owner's own commands, restore
    their hook and call `shell/hooks/post-commit` from it instead.
 6. Show the user a 3-5 line summary in chat that:
-   - **Explicitly tells them**: *"Read `START_HERE.md` first, and start every new chat
-     with: 'Use AGENTS.md as the main instruction'"* — in the owner's language
-     (Claude Code users with `CLAUDE.md` can skip the phrase)
+   - In the owner's language, point to `START_HERE.md` and suggest
+     “Use AGENTS.md as the main instruction” if the agent needs a reminder
    - Lists the most actionable quickstart items
    - Mentions the watcher launcher relevant to their OS

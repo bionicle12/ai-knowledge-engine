@@ -201,6 +201,79 @@ def test_index_line_says_not_built_when_the_whole_build_stopped(base: Path):
     assert item.line == "- index: not built → see .repomix/PACKS_STATUS.md"
 
 
+def test_catalog_status_uses_metadata_only(base: Path, monkeypatch):
+    _write(base, "kb.config.yml", "index:\n  mode: catalog\n")
+    manifest = _write(base, ".repomix/manifest.json", '{"mode":"catalog","catalog":{"pages":0}}')
+    index = _write(base, ".repomix/INDEX.md", "x" * 4096)
+    entries = _write(base, ".repomix/catalog.jsonl", "")
+    assert kb_status.collect_items(base) == []
+
+    manifest.write_text('{"mode":"catalog","catalog":{"pages":1}}', encoding="utf-8")
+    assert kb_status.collect_items(base)  # missing the advertised page
+    entries.write_text('{"path":"knowledge/a.md"}\n', encoding="utf-8")
+    original = Path.open
+
+    def no_bulk_reads(path, *args, **kwargs):
+        if path in (index, entries):
+            pytest.fail(f"status must not read {path.name}")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", no_bulk_reads)
+    assert kb_status.collect_items(base) == []
+    entries.unlink()
+    [item] = kb_status.collect_items(base)
+    assert item.command == "python3 scripts/kb_reindex.py --index-only"
+
+
+@pytest.mark.parametrize("manifest", [
+    None, "{bad json", "[]", '{"mode":"legacy","legacy":{"state":"rebuilt"}}',
+    '{"mode":"catalog","error":"private error","catalog":{"pages":0}}',
+    '{"mode":"catalog"}', '{"mode":"catalog","catalog":{"pages":true}}',
+    '{"mode":"catalog","catalog":{"pages":-1}}',
+    '{"mode":"catalog","catalog":{"pages":0,"index_bytes":500}}',
+])
+def test_catalog_errors_are_visible_and_bounded(base: Path, manifest):
+    _write(base, "kb.config.yml", "index:\n  mode: catalog\n")
+    if manifest is not None:
+        _write(base, ".repomix/manifest.json", manifest)
+    _write(base, ".repomix/INDEX.md", "Contents")
+    _write(base, ".repomix/catalog.jsonl", "")
+    [item] = kb_status.collect_items(base)
+    assert item.key == "index" and "catalog" in item.text
+    assert "private error" not in item.text
+    assert item.command == "python3 scripts/kb_reindex.py --index-only"
+
+
+def test_catalog_requires_a_bounded_index_in_bytes(base: Path):
+    _write(base, "kb.config.yml", "index:\n  mode: catalog\n")
+    _write(base, ".repomix/manifest.json", '{"mode":"catalog","catalog":{"pages":0}}')
+    _write(base, ".repomix/catalog.jsonl", "")
+    for text in (None, "", "Я" * 2049):
+        if text is not None:
+            _write(base, ".repomix/INDEX.md", text)
+        [item] = kb_status.collect_items(base)
+        assert item.key == "index" and "catalog" in item.text
+
+
+def test_catalog_disabled_keeps_legacy_status(base: Path):
+    _write(base, "kb.config.yml", "index:\n  mode: catalog\n  enabled: false\n")
+    _write(base, ".repomix/manifest.json", '{"mode":"legacy","legacy":{"state":"rebuilt"}}')
+    assert kb_status.collect_items(base) == []
+
+
+def test_catalog_status_rejects_linked_output(base: Path):
+    _write(base, "kb.config.yml", "index:\n  mode: catalog\n")
+    _write(base, ".repomix/manifest.json", '{"mode":"catalog","catalog":{"pages":0}}')
+    _write(base, ".repomix/catalog.jsonl", "")
+    target = _write(base, "raw/notes.md", "Contents")
+    try:
+        (base / ".repomix/INDEX.md").symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    [item] = kb_status.collect_items(base)
+    assert item.key == "index" and "catalog" in item.text
+
+
 def test_missing_or_broken_inputs_drop_only_their_line(base: Path, monkeypatch, capsys):
     _busy_base(base, monkeypatch)
 

@@ -32,6 +32,7 @@ Usage:
   python3 scripts/kb_reflect.py --check-threshold          # prints the decision
   python3 scripts/kb_reflect.py --check-threshold --json   # check() as JSON
   python3 scripts/kb_reflect.py --count-changes            # changes since last reflection
+  python3 scripts/kb_reflect.py --json --brief             # omit the list of changed pages
   python3 scripts/kb_reflect.py --json                     # full report + exploration pairs
   python3 scripts/kb_reflect.py --generate                 # log a request when due
   python3 scripts/kb_reflect.py --record-result 2          # reflection done, 2 insights
@@ -538,7 +539,7 @@ def request_reflection(root: Path, info: dict[str, Any]) -> str:
             f"meta_insight_allowed={info['meta_insight_allowed']}",
             f"exploration_pairs={len(exploration)}",
             *[f"exploration: {item.get('prompt')}" for item in exploration],
-            "Note: the AI agent must read knowledge/insights/ and generate "
+            "Note: check relevant excerpts in knowledge/insights/ and generate "
             "the actual insight files, then run "
             "`python3 scripts/kb_reflect.py --record-result N`. At most two "
             "exploration questions (disconnected graph components, overlap "
@@ -572,6 +573,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true",
                         help="deprecated: checks never write (only --record-result does)")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--brief", action="store_true",
+                        help="omit the changed-page list from the JSON report")
     parser.add_argument("--generate", action="store_true",
                         help="on THRESHOLD_MET, log a `reflect-request` for the AI agent "
                              "(the reflection itself is AI work)")
@@ -623,6 +626,8 @@ def main(argv: list[str] | None = None) -> int:
                           "nothing logged")
 
     if args.json:
+        if args.brief:
+            info["pages_changed_count"] = len(info.pop("pages_changed"))
         print(json.dumps(info, ensure_ascii=False, indent=2))
     elif args.check_threshold:
         print(info["decision"])

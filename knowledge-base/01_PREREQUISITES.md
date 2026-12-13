@@ -12,28 +12,30 @@
 
 | Tool | Minimum | Recommended | Why |
 |------|--------:|------------:|-----|
-| Node.js | `20.0.0+` | `22 LTS+` | Runs Repomix |
-| Python | `3.11+` | `3.12+` | Local ingest pipeline |
+| Python | `3.11+` | `3.12+` | Local ingest and catalog indexing |
 | Git | any | latest | History, hooks |
-| Repomix | `1.14.0` | the version in `index.repomix_version` | Knowledge indexing (global install or the `npx` fallback) |
 | IDE with AI | required | Codex / Cursor / JetBrains + AI | Review and base interaction |
 
 ## Verification
 
 ```bash
-node --version      # >= 20.0.0
 python3 --version   # >= 3.11
 git --version
-repomix --version   # or, without a global install: npx --yes repomix@1.14.0 --version
 ```
 
 If `python` is not found, try `python3` (Windows: `py -3`).
 
-## Installing Repomix
+## Installing Repomix for XML indexes only
+
+Skip this section for `index.mode: catalog`. The catalog uses local Python
+and needs no Node.js, npm or Repomix. Existing XML packs and the legacy
+monolith require Node.js 20+ and the Repomix version in `index.repomix_version`.
 
 ```bash
+node --version
 # Globally, pinned to the version the base expects (index.repomix_version)
 npm install -g repomix@1.14.0
+repomix --version
 ```
 
 Without a global `repomix`, `kb_reindex.py` runs `npx --yes repomix@<index.repomix_version>`
@@ -180,8 +182,6 @@ winget install Gyan.FFmpeg
 # Tesseract and Poppler — via Chocolatey/Scoop, add to PATH
 ```
 
-If your package manager's Node.js is older than 20.0.0 — install via `nvm`, `fnm`, or NodeSource.
-
 ---
 
 ## Final check
@@ -189,8 +189,7 @@ If your package manager's Node.js is older than 20.0.0 — install via `nvm`, `f
 After installation, all of these should succeed:
 
 ```bash
-node --version && python3 --version && git --version
-repomix --version || npx --yes repomix@1.14.0 --version
+python3 --version && git --version
 ```
 
 If PowerShell blocks the activate script:

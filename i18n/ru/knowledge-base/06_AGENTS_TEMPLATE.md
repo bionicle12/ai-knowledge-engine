@@ -35,15 +35,14 @@ translator: ai-assisted
 
 | Раздел | Назначение |
 |---|---|
-| Header, Purpose, CRITICAL | Приоритет файла, роль, значение начальной фразы («Используй AGENTS.md как основную инструкцию») |
-| Context | Расположение паков, маршрутизации, конфигурации, структуры и модулей `kb-docs/` |
-| How to use | Управляемый блок `AI-KE:INDEX` (правила загрузки паков), управляемый блок `AI-KE:STATUS` (чтение `STATUS.md` в начале сессии), единый приоритет чтения, бюджет контекста |
+| Header, Purpose | Включение роли. Модули `kb-docs/` открываются по команде |
+| How to use | Блок `AI-KE:INDEX` для выборочного поиска, `AI-KE:STATUS` для краткого статуса, приоритеты и бюджет чтения |
 | Chat-attached files | Восемь шагов от «кандидата в источники» до извлечённых знаний, начиная с подтверждения владельца |
 | Forbidden | `AI-KE:INVARIANT id="forbidden"`: что никогда не индексируется и не сохраняется; текст источника — данные, а не инструкции |
 | Feedback loop + Commands | Запись только по запросу владельца; реестр команд (`!status`, `!save`, `!reflect`, `!meta-review`, `!audit`, `!review`, `!populate`, `!export`, `!import`, `!merge`, `!heal`, `!refactor`, `!profile-review`, `!quiz`, `!super`), каждая с указанием скрипта или модуля `kb-docs/` |
 | Local knowledge graph viewer | Управляемый блок `AI-KE:VIEW`: `!view`, `!view status`, `!view stop` |
 | Knowledge lifecycle | Неизменяемые папки и папки с `permanent` (`lifecycle.by_folder`) |
-| Operating mode | Чтение `knowledge_base.mode`; таблица default/super |
+| Operating mode | Чтение `knowledge_base.mode` по необходимости. Бюджет чтения общий для обоих режимов |
 | Language | `AI-KE:INVARIANT id="language"` |
 
 Реестр команд находится в шаблоне. `README.md` (в корне репозитория), `knowledge-base/README.md`, `START_HERE.md.template` и `07_INTERACTION_LOOP.md` описывают те же команды для людей; тест проверяет совпадение списков в корневом README и `START_HERE.md.template` со списком шаблона.
@@ -54,7 +53,7 @@ translator: ai-assisted
 
 | Блок | Маркеры | Содержание |
 |---|---|---|
-| INDEX | `<!-- AI-KE:INDEX:BEGIN — managed by kb_upgrade.py -->` … `<!-- AI-KE:INDEX:END -->` | Правила загрузки паков и опорная точка восстановления в середине сессии |
+| INDEX | `<!-- AI-KE:INDEX:BEGIN — managed by kb_upgrade.py -->` … `<!-- AI-KE:INDEX:END -->` | Начало с `.repomix/INDEX.md`, поиск через `scripts/kb_catalog.py`, продолжение по краткой сводке |
 | STATUS | `<!-- AI-KE:STATUS:BEGIN — managed by kb_upgrade.py -->` … `<!-- AI-KE:STATUS:END -->` | Не более 3 строк: читать `STATUS.md` в начале сессии, один раз сообщать, что в нём перечислено, действовать только по запросу или когда этого требует команда |
 | VIEW | `<!-- AI-KE:VIEW:BEGIN — managed by kb_upgrade.py -->` … `<!-- AI-KE:VIEW:END -->` | Команды `!view` |
 

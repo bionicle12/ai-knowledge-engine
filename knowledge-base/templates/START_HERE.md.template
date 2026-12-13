@@ -4,16 +4,14 @@
 
 ## How to talk to the AI
 
-Start every new chat with **«Используй AGENTS.md как основную инструкцию»**
-(or: `Use AGENTS.md as the primary instruction`).
+If your agent needs a pointer to this base, start the chat with
+**«Используй AGENTS.md как основную инструкцию»** or
+`Use AGENTS.md as the primary instruction`.
 
-In Codex and Cursor the file is already auto-loaded, but the line costs
-almost nothing and covers the three cases where that load silently fails:
-the combined AGENTS.md budget is full (32 KiB across every file Codex
-reads), `AGENTS.override.md` is sitting in the project root, or you started
-the agent from a subdirectory that has its own `AGENTS.md`. In chatbots
-(claude.ai, a ChatGPT project) there is no auto-load at all — there the
-line is required.
+If the agent already has the instructions, go straight to your question.
+In catalog mode it starts with `.repomix/INDEX.md` (up to 4 KiB) and
+`STATUS.md`. It can then find the relevant notes and read short passages.
+For example, ask “Which presentation mentions churn? Show me the source.”
 
 ## Commands you can use in chat
 
@@ -26,7 +24,7 @@ After the agent has read `AGENTS.md`, these commands work:
 | `!save` | Save a session summary now (decisions, conclusions, processed materials) | ~2K tokens |
 | `!reflect` | Synthesize higher-level insights from accumulated facts | ~15K tokens |
 | `!meta-review` | Find patterns across saved session summaries not reviewed yet | ~5–15K tokens |
-| `!audit` | Per-pack review in a fresh session (`.repomix/audit/<pack>__request.md`) | ~5–20K / pack |
+| `!audit` | Review a section page by page in a fresh session | Depends on scope |
 | `!review` | Process the `review/` queues and the converted files still waiting for extraction: turn them into knowledge, ask for input where needed | ~5–30K tokens |
 | `!populate` | Re-generate `DATA_PLACEMENT_EXAMPLES.md` (when you've changed your role YAML) | ~50 tokens |
 | `!export` | Pack this base into a bundle for another machine | ~100 tokens |
@@ -71,6 +69,10 @@ If you didn't run the watcher and want to process accumulated raw files now:
 - **Linux:** `./shell/reindex.sh`
 - **Windows:** double-click `reindex.bat`
 
+To refresh just the index and status, run
+`python3 scripts/kb_reindex.py --index-only` from this folder
+(`python` on Windows). This skips incoming files.
+
 ## Using this base on two computers
 
 If you deployed this base on more than one machine, keep them in sync instead of
@@ -82,7 +84,7 @@ copying folders around:
 2. **Move that file** to the other machine's `sync/inbox/` folder.
 3. **There** — double-click `import.command` / `import.bat`, or run
    `./shell/import.sh`.
-4. **In the AI chat** — say `!merge`.
+4. **In the AI chat** — say `!merge`. Each machine builds its own catalog.
 
 Nothing gets overwritten: new pages are added, identical ones are skipped, and
 anything you changed on **both** machines is queued with a diff for the agent to
@@ -97,7 +99,7 @@ See `DATA_PLACEMENT_EXAMPLES.md` — the role-specific placement guide that was 
 
 | Problem | Fix |
 |---------|-----|
-| Agent ignores my voice / rules | Say the opening line above; if that does not help, run `./shell/doctor.sh` and read the Codex environment section. |
+| Agent ignores my voice / rules | Ask it to look up relevant voice or principle pages. If needed, run `./shell/doctor.sh` and read the Codex environment section. |
 | `STATUS.md` shows review or extraction backlog | Say `!review` in chat. The agent will go through the queues and the pending files. |
 | Chat-uploaded files should enter the base | Tell the agent: "Ask me before adding attached files to the main knowledge base." |
 | Generated `DATA_PLACEMENT_EXAMPLES.md` doesn't fit me | Edit `examples/<role>.yml`, then say `!populate`. |
@@ -117,4 +119,4 @@ See `DATA_PLACEMENT_EXAMPLES.md` — the role-specific placement guide that was 
 
 ## One-line summary
 
-> Drop files in `raw/`, double-click `watcher-start.command`, talk to the agent in chat — start new chats with **"Используй AGENTS.md как основную инструкцию"**.
+> Drop files in `raw/<category>/unsorted/`, start the watcher and ask the agent to review what arrived.

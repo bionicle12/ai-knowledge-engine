@@ -36,11 +36,11 @@ translator: ai-assisted
 | # | Модуль | Что настраивает |
 |---|--------|-----------------|
 | 00 | Этот файл | Общая картина |
-| 01 | `01_PREREQUISITES.md` | Node.js, Python, Git, Repomix; venv в корне проекта; установка `requirements.txt` (+ необязательные файлы NLP/медиа) |
+| 01 | `01_PREREQUISITES.md` | Python, Git и виртуальное окружение проекта. Node.js и Repomix нужны только для XML |
 | 02 | `02_INIT.md` | Интервью о роли, слепые зоны, четыре эскиза структуры (`kb_structure.py`); копирование файлов движка и `kb-docs/`; параметризация `kb.config.yml` и других шаблонов; создание папок |
 | 03 | `03_PIPELINE.md` | Контракт ingest (`kb_ingest.py`): `raw/` → `assets/`, `processed/`, `review/`; реестр извлечения |
 | 04 | `04_REVIEW.md` | Процесс проверки по `!review` (без кода) |
-| 05 | `05_INDEX.md` | Пакеты индекса (`repomix.config.json`, `kb_reindex.py`, `shell/reindex.sh`) и `STATUS.md` |
+| 05 | `05_INDEX.md` | Локальный каталог (`kb_reindex.py`, `kb_catalog.py`), опциональные XML-пакеты и `STATUS.md` |
 | 06 | `06_AGENTS_TEMPLATE.md` | `AGENTS.md` из `templates/AGENTS.md.template` |
 | 07 | `07_INTERACTION_LOOP.md` | Команды, цикл обратной связи, необязательный `kb_save_session.py` |
 | 08 | `08_PORTABLE.md` | Использование между проектами |
@@ -137,7 +137,8 @@ translator: ai-assisted
    - Lint: `setup/scripts/kb_lint.py`
    - Doctor (smoke-test): `setup/scripts/kb_doctor.py`
    - Watcher: `setup/scripts/kb_watch.py` (Python) или `setup/shell/watcher.sh`/`watcher-start.command`/`watcher-start.bat`
-   - Оркестратор переиндексации: `setup/scripts/kb_reindex.py`
+   - Переиндексация — `setup/scripts/kb_reindex.py`
+   - Поиск по каталогу — `setup/scripts/kb_catalog.py`
    - Передача состояния между сессиями (`STATUS.md`): `setup/scripts/kb_status.py`
    - Триггер рефлексии: `setup/scripts/kb_reflect.py`
    - Пакетный NLP: `setup/scripts/kb_nlp_batch.py`
@@ -169,8 +170,9 @@ translator: ai-assisted
                           элементы processed/ и записывает проверенные
                           знания в knowledge/.
 
-knowledge/**.md  ────► kb_reindex.py (Repomix) ────► .repomix/<pack>.xml ────► читает AI
-                                          └────────► STATUS.md (ожидающая работа, читать в начале сессии)
+Markdown в knowledge/ и assets-index/ → kb_reindex.py
+                                       ├─ .repomix/INDEX.md и STATUS.md в начале сессии
+                                       └─ .repomix/catalog.jsonl → kb_catalog.py → нужные фрагменты
 
 kb_lint.py проверяет knowledge/ на устаревание, битые ссылки и т. п.
 kb_watch.py автоматизирует цикл при изменениях файлов.

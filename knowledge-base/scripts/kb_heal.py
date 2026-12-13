@@ -457,11 +457,32 @@ def _primary_agent(root: Path) -> str:
 
 
 def _detect_codex_window(root: Path) -> bool:
-    if _primary_agent(root) != "codex":
-        return False
     index = kbc.load_config(root).index
-    profile = str((index or {}).get("window_profile") or "")
-    return profile in {"", "256k"}
+    return (
+        str(index.get("primary_agent") or "").strip().lower() == "codex"
+        and bool(index.get("enabled", True))
+        and not index.get("window_profile")
+    )
+
+
+def _detect_agents_index_startup(root: Path) -> str:
+    """Flag old template instructions, including those outside the INDEX block.
+
+    Report line numbers only. AGENTS.md is live and can contain private text.
+    """
+    markers = (
+        "read `kb.config.yml` to get the operating mode",
+        "skim `knowledge/profile/`, `knowledge/principles/`",
+        "session start: `kb.config.yml` → `knowledge/profile/`",
+        "at session start read `knowledge_base.mode` in `kb.config.yml`",
+        "load the `core` pack plus",
+    )
+    lines = [
+        str(number)
+        for number, line in enumerate((_agents_text(root) or "").splitlines(), 1)
+        if any(marker in line.lower() for marker in markers)
+    ]
+    return "AGENTS.md lines " + ", ".join(lines) if lines else ""
 
 
 def _detect_doctor_codex_env(root: Path) -> bool:
@@ -500,6 +521,10 @@ def _detect_claude_md_bridge(root: Path) -> str:
 
 
 def _packs_stale(root: Path) -> bool | str:
+    index = kbc.load_config(root).index
+    if index.get("enabled", True) and index.get("mode") == "catalog":
+        check = kb_doctor.check_catalog(root)
+        return check.message if check.severity != "ok" else False
     knowledge = root / "knowledge"
     packs = root / ".repomix"
     if not packs.is_dir():
@@ -968,12 +993,12 @@ STEPS: dict[str, tuple[str, int, str]] = {
     "start-here-opening-line": ("assisted", 2, "START_HERE.md still uses the blind-agent opening-line claim"),
     "agents-md-stopper": ("assisted", 2, "AGENTS.md still has the !-command stopper"),
     "claude-md-bridge": ("human", 3, "CLAUDE.md is missing or does not import @AGENTS.md"),
-    "codex-window-profile": ("auto", 1, "Codex base still on window_profile 256k"),
+    "codex-window-profile": ("auto", 1, "Codex base lacks index.window_profile"),
     "doctor-codex-env": ("assisted", 1, "deployed scripts/kb_doctor.py has no check_agent_env"),
     "agents-md-invariants": ("assisted", 1, "AGENTS.md lacks AI-KE:INVARIANT wrappers"),
     "eval-bootstrap": ("human", 3, "eval/QUESTIONS.md is missing"),
     "eval-skeleton": ("auto", 1, "eval/results/ is missing"),
-    "packs-stale": ("auto", 1, "Repomix packs are older than knowledge/, pre-0.16 or not rebuilt"),
+    "packs-stale": ("auto", 1, "Catalog missing or stale, or Repomix packs need a rebuild"),
     "instruction-lint-config": ("auto", 1, "kb.config.yml has no instructions_lint:"),
     "heal-config": ("auto", 1, "kb.config.yml has no heal:"),
     "instructions-review-config": ("auto", 1, "kb.config.yml has no instructions_review:"),
@@ -983,6 +1008,7 @@ STEPS: dict[str, tuple[str, int, str]] = {
     "profile-review-command": ("assisted", 2, "AGENTS.md command table has no !profile-review"),
     "quiz-command": ("assisted", 2, "AGENTS.md command table has no !quiz"),
     # 0.16.0
+    "agents-index-startup": ("assisted", 2, "AGENTS.md still prescribes reading config, profile folders or XML packs at startup"),
     "kb-docs-dir": ("auto", 1, "pristine root-level 17_REFACTOR.md / 18_HEAL.md outside kb-docs/"),
     "module-pointers-kb-docs": ("assisted", 1, "AGENTS.md / START_HERE.md / KNOWLEDGE_STRUCTURE.md point at modules outside kb-docs/"),
     "extraction-registry": ("auto", 1, "ingest metadata has no extraction: field"),
@@ -1020,6 +1046,7 @@ DETECT_BY_ID: dict[str, Callable[[Path], bool | str]] = {
     "packs-stale": _packs_stale,
     "start-here-opening-line": _detect_start_here_opening,
     "agents-md-stopper": _detect_agents_stopper,
+    "agents-index-startup": _detect_agents_index_startup,
     "claude-md-bridge": _detect_claude_md_bridge,
     "kb-docs-dir": _detect_kb_docs_dir,
     "module-pointers-kb-docs": _detect_module_pointers,
@@ -1415,7 +1442,7 @@ def _config_edit(root: Path, step_id: str) -> Callable[[str], str] | None:
     if step_id == "agents-max-bytes-10kib":
         return lambda t: kbc.config_set(t, "instructions_lint.agents_max_bytes", 10240)
     if step_id == "codex-window-profile":
-        return lambda t: kbc.config_set(t, "index.window_profile", "400k")
+        return lambda t: kbc.config_set(t, "index.window_profile", "256k")
     if step_id == "media-sync-sections":
         block = SYNC_BLOCK.format(label=json.dumps(root.name, ensure_ascii=False))
         return lambda t: kbc.config_append_block(
@@ -1618,8 +1645,14 @@ def _auto_blocker(root: Path, step_id: str) -> str | None:
             "scripts/kb_ingest.py has no backfill_extraction (older than 0.16 or "
             "customized): run kb_upgrade.py or merge scripts/kb_ingest.py.new"
         )
-    if step_id == "packs-stale" and not (root / "scripts" / "kb_reindex.py").is_file():
-        return "scripts/kb_reindex.py is missing"
+    if step_id == "packs-stale":
+        if not (root / "scripts" / "kb_reindex.py").is_file():
+            return "scripts/kb_reindex.py is missing"
+        if (
+            kbc.load_config(root).index.get("mode") == "catalog"
+            and not (root / "scripts" / "kb_catalog.py").is_file()
+        ):
+            return "scripts/kb_catalog.py is missing"
     return None
 
 
@@ -1752,15 +1785,20 @@ def _lint_findings(root: Path) -> list[Finding]:
     return out
 
 
-def _doctor_findings(root: Path) -> list[Finding]:
+def _doctor_findings(root: Path) -> tuple[list[Finding], str | bool | None]:
+    """Keep the deep catalog check for packs-stale so we scan the base once."""
     try:
         # ephemeral_log: ignored since 0.16; an older kb_doctor.py (a partial
         # upgrade) would otherwise write a test entry to log.md.
         results = kb_doctor.run_all_checks(root, skip_nlp=True, ephemeral_log=True)
     except Exception as exc:  # noqa: BLE001 — a broken check must not stop heal
-        return _crashed("doctor", exc, "run python3 scripts/kb_doctor.py and fix what it stops on")
+        return _crashed("doctor", exc, "run python3 scripts/kb_doctor.py and fix what it stops on"), None
     out: list[Finding] = []
+    catalog_issue = None
     for item in results:
+        if item.name == "index:catalog":
+            catalog_issue = item.message if item.severity != "ok" else False
+            continue
         if item.severity != "error":
             continue
         if item.name.startswith("heal:"):
@@ -1776,7 +1814,7 @@ def _doctor_findings(root: Path) -> list[Finding]:
                 fix="python3 scripts/kb_doctor.py shows the details",
             )
         )
-    return out
+    return out, catalog_issue
 
 
 def collect_findings(
@@ -1802,8 +1840,12 @@ def collect_findings(
 
     # Every detector runs whatever the version: a bumped instructions_version
     # is not proof the contents were healed.
+    doctor_findings, catalog_issue = _doctor_findings(root)
     for step_id, (bucket, stage, summary) in STEPS.items():
-        hit = DETECT_BY_ID[step_id](root)
+        if step_id == "packs-stale" and catalog_issue is not None:
+            hit = catalog_issue
+        else:
+            hit = DETECT_BY_ID[step_id](root)
         if not hit:
             continue
         step = registry.get(step_id)
@@ -1857,7 +1899,7 @@ def collect_findings(
         if finding.id.startswith("lint:invariants:AGENTS.md") and "agents-md-invariants" in seen:
             continue
         add(finding)
-    for finding in _doctor_findings(root):
+    for finding in doctor_findings:
         add(finding)
 
     closed = measure_closed(root)

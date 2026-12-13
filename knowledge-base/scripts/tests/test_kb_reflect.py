@@ -508,3 +508,17 @@ def test_relative_root_is_resolved(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert kb_reflect.main(["--root", "kb", "--record-result", "0"]) == 0
     assert (base / kb_reflect.REFLECTION_MARKER).is_file()
+
+
+def test_brief_json_counts_changes_without_printing_the_backlog(tmp_path, capsys, monkeypatch):
+    _write_config(tmp_path)
+    for n in range(25):
+        _page(tmp_path, f"domain/page-{n}.md")
+    monkeypatch.setattr(kb_reflect, "exploration_slot", lambda _: [])
+    args = ["--root", str(tmp_path), "--json"]
+    assert kb_reflect.main(args) == 0
+    full = json.loads(capsys.readouterr().out)
+    assert kb_reflect.main([*args, "--brief"]) == 0
+    brief = json.loads(capsys.readouterr().out)
+    assert brief.pop("pages_changed_count") == len(full.pop("pages_changed")) == 25
+    assert brief == full

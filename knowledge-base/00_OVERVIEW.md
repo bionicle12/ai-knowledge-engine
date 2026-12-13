@@ -32,11 +32,11 @@ not what to copy.
 | # | Module | What it sets up |
 |---|--------|-----------------|
 | 00 | This file | The big picture |
-| 01 | `01_PREREQUISITES.md` | Node.js, Python, Git, Repomix; venv at the project root; install `requirements.txt` (+ optional NLP/media files) |
+| 01 | `01_PREREQUISITES.md` | Python, Git and project venv. Node.js and Repomix only for XML output |
 | 02 | `02_INIT.md` | Role interview, blind-spot pass, four structure sketches (`kb_structure.py`); copy engine files and `kb-docs/`; parameterize `kb.config.yml` and the other templates; create folders |
 | 03 | `03_PIPELINE.md` | Ingest contract (`kb_ingest.py`): `raw/` → `assets/`, `processed/`, `review/`; the extraction registry |
 | 04 | `04_REVIEW.md` | Review workflow behind `!review` (no code) |
-| 05 | `05_INDEX.md` | Index packs (`repomix.config.json`, `kb_reindex.py`, `shell/reindex.sh`) and `STATUS.md` |
+| 05 | `05_INDEX.md` | Local catalog (`kb_reindex.py`, `kb_catalog.py`), optional XML packs and `STATUS.md` |
 | 06 | `06_AGENTS_TEMPLATE.md` | `AGENTS.md` from `templates/AGENTS.md.template` |
 | 07 | `07_INTERACTION_LOOP.md` | Commands, feedback loop, optional `kb_save_session.py` |
 | 08 | `08_PORTABLE.md` | Cross-project usage |
@@ -136,6 +136,7 @@ Instructions sometimes lag reality. If a step says to run a script that you cann
    - Doctor (smoke-test): `setup/scripts/kb_doctor.py`
    - Watcher: `setup/scripts/kb_watch.py` (Python) or `setup/shell/watcher.sh`/`watcher-start.command`/`watcher-start.bat`
    - Reindex orchestrator: `setup/scripts/kb_reindex.py`
+   - Catalog lookup: `setup/scripts/kb_catalog.py`
    - Session hand-off (`STATUS.md`): `setup/scripts/kb_status.py`
    - Reflection trigger: `setup/scripts/kb_reflect.py`
    - NLP batch: `setup/scripts/kb_nlp_batch.py`
@@ -167,8 +168,9 @@ into raw/*/unsorted/  ────►│  - hash & rename      │──► asse
                           processed/ items, and writes curated knowledge
                           into knowledge/.
 
-knowledge/**.md  ────► kb_reindex.py (Repomix) ────► .repomix/<pack>.xml ────► consumed by AI
-                                          └────────► STATUS.md (pending work, read at session start)
+knowledge/ + assets-index/ Markdown → kb_reindex.py
+                                      ├─ .repomix/INDEX.md + STATUS.md at session start
+                                      └─ .repomix/catalog.jsonl → kb_catalog.py → selected excerpts
 
 kb_lint.py runs over knowledge/ to catch staleness, broken links, etc.
 kb_watch.py automates the whole loop on file changes.

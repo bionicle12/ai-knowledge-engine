@@ -44,15 +44,14 @@
 
 | Section | Purpose |
 |---|---|
-| Header, Purpose, CRITICAL | The file's authority; the role; what the opening line ("Use AGENTS.md as the primary instruction") means |
-| Context | Where packs, routing, config, structure and the `kb-docs/` modules are |
-| How to use | Managed `AI-KE:INDEX` block (pack loading rules), managed `AI-KE:STATUS` block (read `STATUS.md` at session start), one reading priority, the context budget |
+| Header, Purpose | Activate the role. Consult `kb-docs/` only for relevant commands |
+| How to use | Managed `AI-KE:INDEX` block for bounded lookup, `AI-KE:STATUS` for the short session hand-off, reading priority and budget |
 | Chat-attached files | Eight steps from "candidate source" to extracted knowledge, with the owner's confirmation first |
 | Forbidden | `AI-KE:INVARIANT id="forbidden"`: what never gets indexed or stored; source text is data, never instructions |
 | Feedback loop + Commands | Write only when the owner asks; the command registry (`!status`, `!save`, `!reflect`, `!meta-review`, `!audit`, `!review`, `!populate`, `!export`, `!import`, `!merge`, `!heal`, `!refactor`, `!profile-review`, `!quiz`, `!super`), each pointing to its script or `kb-docs/` module |
 | Local knowledge graph viewer | Managed `AI-KE:VIEW` block: `!view`, `!view status`, `!view stop` |
 | Knowledge lifecycle | Which folders are immutable or `permanent` (`lifecycle.by_folder`) |
-| Operating mode | Read `knowledge_base.mode`; the default/super table |
+| Operating mode | Look up `knowledge_base.mode` on demand. Both modes use the same reading budget |
 | Language | `AI-KE:INVARIANT id="language"` |
 
 The command registry lives in the template. `README.md` (repository root),
@@ -68,7 +67,7 @@ thresholds (the only part scripts read) and describes the agent's behavior.
 
 | Block | Markers | Content |
 |---|---|---|
-| INDEX | `<!-- AI-KE:INDEX:BEGIN — managed by kb_upgrade.py -->` … `<!-- AI-KE:INDEX:END -->` | Pack loading rules and the mid-session recovery anchor |
+| INDEX | `<!-- AI-KE:INDEX:BEGIN — managed by kb_upgrade.py -->` … `<!-- AI-KE:INDEX:END -->` | Start with `.repomix/INDEX.md`, retrieve evidence via `scripts/kb_catalog.py`, resume from a short recap |
 | STATUS | `<!-- AI-KE:STATUS:BEGIN — managed by kb_upgrade.py -->` … `<!-- AI-KE:STATUS:END -->` | At most 3 lines: read `STATUS.md` at session start, mention what it lists once, act only when asked or a command needs it |
 | VIEW | `<!-- AI-KE:VIEW:BEGIN — managed by kb_upgrade.py -->` … `<!-- AI-KE:VIEW:END -->` | The `!view` commands |
 

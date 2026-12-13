@@ -19,9 +19,9 @@ Dialogue → Session Summary (!save) → interactions/sessions/
                                     ↓
                           knowledge/ (updates)
                                     ↓
-                          Reindex → Repomix packs
+                          Reindex → catalog of pages
                                     ↓
-                          AI agent gets smarter ←──── next dialogue
+                          Next question → relevant excerpts
 ```
 
 Nothing in this loop writes on its own. Scripts only count what is waiting and report it in `STATUS.md`; the agent writes when the owner asks.
@@ -35,7 +35,11 @@ Nothing in this loop writes on its own. Scripts only count what is waiting and r
 - `sessions awaiting meta-review: 5 → !meta-review`
 - `reflection due (changes 31 ≥ 25) → !reflect`
 
-Read `STATUS.md` at session start. Mention its non-zero lines to the owner once; act on them only when asked. `!status` runs `python3 scripts/kb_status.py`, which rewrites the file and prints it.
+At session start read only `.repomix/INDEX.md` and `STATUS.md` when present. Mention pending items once and act on them only when asked. `!status` runs `python3 scripts/kb_status.py`, which rewrites the file and prints it.
+
+On long tasks retain a short summary in the chat with the goal, constraints,
+verified facts, source paths and offsets, and remaining checks. Resume from
+that summary. Reopen just the excerpts needed to verify the next claim.
 
 ---
 
@@ -200,7 +204,8 @@ suggest the command when the number grows, do not start it on your own.
    from a local file next to it (`<name>__from-<label>-<sha8>.md`,
    `kb-docs/16_MERGE.md`): that is the same session — when either copy
    says `meta_reviewed: true`, mark the other without analyzing it again
-2. Look for repeating patterns:
+2. Read pending summaries in batches. Carry forward counts and supporting
+   paths for repeating patterns.
    - What questions come up most often?
    - What style preferences repeat?
    - Which knowledge areas need updating?
@@ -322,7 +327,7 @@ mode_profiles:
   (`python3 scripts/kb_reflect.py --record-result 0`) and stop. Do not invent
   insights to fill `max_insights_per_run`.
 - **Meta-insight (level 2)** only if new level-0 facts (ingests) arrived
-  since the last level-1 reflection. `kb_reflect.py --json` reports that as
+  since the last level-1 reflection. `kb_reflect.py --json --brief` reports that as
   `meta_insight_allowed`.
 - **Stagnation.** Two consecutive reflections with 0 insights → the check
   says `STAGNANT` instead of `THRESHOLD_MET` until a new ingest arrives.
@@ -330,10 +335,11 @@ mode_profiles:
 
 ### Process
 
-1. `python3 scripts/kb_reflect.py --json`: change score, `max_insights_per_run`,
-   `meta_insight_allowed`, `exploration` pairs
+1. For a large backlog, keep the full `pages_changed` list out of the chat.
+   Return the change score, limits and exploration pairs with
+   `python3 scripts/kb_reflect.py --json --brief`.
 2. AI generates 3 important questions about recent experience
-3. For each, search relevant pages via routing + wikilinks
+3. Use the catalog to find relevant pages, then follow specific wikilinks
 4. Synthesize a higher-level insight
 5. Write at most `max_insights_per_run` pages to `knowledge/insights/`
    with `[[wikilinks]]` to source pages — or write none
@@ -392,7 +398,8 @@ text built from the NLP match: `"NLP-match: entity 'knowledge-base'"`.
 
 ### `engine: "ai"` (super mode) — substantive annotation (~1-3K tokens)
 
-The AI agent **reads** the related page and the new material, then writes:
+Compare relevant passages from the related page and the new material.
+Record the following in the annotation.
 
 1. **A substantive annotation:** not just "NLP-match" but a description of *what* the link is
 2. **Concrete edit suggestions** for the existing page (if the new material complements/refines it)
@@ -506,20 +513,23 @@ query: "Why is LLM Wiki better than RAG at our scale?"
 1. Append to `log.md` (`query-writeback` operation)
 2. Add `[[wikilinks]]` to related `knowledge/` pages
 3. Routing is regenerated on reindex: `kb_route.py` rewrites `knowledge/routing/*.md` and the `AUTO-ROUTING` block of `routing-table.md` — never edit those by hand; edit `routing-table.md` outside that block only when the page needs a new topic line
-4. On the next reindex — the page enters its Repomix pack
+4. On the next reindex the new page becomes searchable
 
 ---
 
-## `!audit` — clean context, by pack
+## `!audit` — review one section at a time
 
-The writer of a page must not be the only reviewer. `kb_reindex.py` writes
-`.repomix/audit/<pack>__request.md` (pack + checklist + report format) and
-`CROSS_PACK__request.md` (titles only).
+Use an independent reviewer in a fresh session. Pick the requested section
+from `.repomix/INDEX.md` and run, for example,
+`python3 scripts/kb_catalog.py list --under knowledge/domain`. Work through
+the results in batches using the returned `--skip` value. Use `find` to
+locate related pages and `read` to check the sources. Look for contradictions,
+missing links, dated facts, duplication and gaps. Report coverage and
+unresolved questions.
+Keep findings only with `file:line` and a short quote.
 
-`!audit` → one **new session** per request file. You cannot open one
-yourself: ask the owner to start a new chat (or a sub-agent with a clean
-context, if the tool has one) and give it the request file. A finding
-without `file:line` and a quote is discarded. There is no `kb_audit.py`.
+On request in XML pack mode, use one `.repomix/audit/<pack>__request.md`
+per fresh session or `CROSS_PACK__request.md` for the titles-only check.
 
 ## `!profile-review`
 
@@ -527,7 +537,7 @@ without `file:line` and a quote is discarded. There is no `kb_audit.py`.
 → `profile: permanent`, the default in `kb.config.yml`), so the stale check
 skips it.
 
-1. Read what you know about the author from `knowledge/profile/`. What is
+1. List `knowledge/profile/` and check relevant excerpts. What is
    missing? Ask **three questions at a time**, important first. Update pages
    from the answers.
 2. Then: what may be outdated or incomplete? Same cadence.
@@ -541,8 +551,8 @@ field is not a warning.
 The base exams the owner. This is the only command that checks the human,
 not the pages.
 
-1. Skim `knowledge/profile/`, `knowledge/principles/`, `knowledge/decisions/`,
-   and `knowledge/routing-table.md`. Do not load the whole base.
+1. Sample pages from profile, principles and decisions via the catalog.
+   Verify each question against a specific excerpt.
 2. Ask **five questions** about what is already in the base. Start with the
    **costliest mistakes** (a silent contradiction, a decision the owner
    would hate to see inverted, a fact the AI would invent if the page is
@@ -559,7 +569,7 @@ There is no `kb_quiz.py`.
 
 ## Exploration slot (`!reflect`)
 
-When `kb_reflect.py --json` returns `exploration` pairs, use **at most
+When `kb_reflect.py --json --brief` returns `exploration` pairs, use **at most
 two** of them as reflection questions: "What connects [[A]] and [[B]] that
 the graph does not show?" Pairs are disconnected components (or nodes with
 no directed path) with tag/title overlap `< 0.8`. An empty list is valid —

@@ -248,12 +248,14 @@ it; exit code 2 means at least one error (`❌`). The summary line ends with
 others still run; a crash of doctor itself, or a `kb_common.py` that does
 not import at all, also exits 2.
 
-Besides Python packages, folders, `kb.config.yml`, the Codex / Claude Code
-instruction files, spaCy, media backends, sync folders, heal state and
-`repomix.config.json`, it checks:
+Doctor checks Python packages, folders, `kb.config.yml`, agent instructions,
+spaCy, media backends, sync folders and heal state. With `index.mode: catalog`
+it skips both XML checks and validates `repomix.config.json` only if present
+because the catalog uses its ignore rules.
 
 | Check | Error when | Warning when |
 |-------|------------|--------------|
+| `index:catalog` | the last build failed or verification of `.repomix/manifest.json`, `INDEX.md` (up to 4 KiB) or `catalog.jsonl` fails | no manifest yet. Build with `python3 scripts/kb_reindex.py --index-only` |
 | `index:repomix` | no `repomix`, and no `npx` + `node` for the pinned fallback (`index.repomix_version`, `index.npx_fallback`) | — |
 | `index:packs` | a pack is `FAILED` in `.repomix/PACKS_STATUS.md`, or the file says `Index not built` | no index built yet; a pack not rebuilt (`STALE` — repomix was unavailable); `knowledge/` changed after the last reindex; a pack over the ceiling (`⚠ OVER`); files repomix left out of a pack ("Left out by repomix": its security check, or an ignore file); no pack row could be read |
 | `scripts:consistency` | a `scripts/kb_*.py` does not import, or uses a `kb_common` name that `scripts/kb_common.py` lacks (a partial upgrade; doctor itself still runs against the older `kb_common.py`) | — |

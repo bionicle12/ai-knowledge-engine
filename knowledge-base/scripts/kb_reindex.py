@@ -12,7 +12,7 @@ Steps (a run holds the ``pipeline`` lock, shared with the child scripts):
   3. quick lint    — python kb_lint.py --quick
   4. consolidation — lint report + nlp batch + reflection request (throttled by
                      a ``.last_consolidation`` marker; default every 24h)
-  5. index         — repomix packs (``index:`` section) or the legacy monolith
+  5. index         — local catalog by default, optional XML packs or legacy monolith
   6. status        — kb_status.py rewrites STATUS.md (every mode)
 
 Usage:
@@ -66,7 +66,7 @@ WINDOW_CEILINGS = {"200k": 60_000, "256k": 80_000, "400k": 120_000, "1m": 150_00
 DEFAULT_MERGE_BELOW = 15_000
 # A legacy monolithic output.xml above this deserves a loud warning.
 MONOLITH_WARN_TOKENS = 150_000
-# Sections that form the always-loadable "core" pack. Small by design:
+# Sections grouped into the optional XML "core" pack:
 # who the author is, how they think, how they write, plus routing tables.
 CORE_SECTIONS = ("profile", "principles", "voice", "routing")
 # Loose pages directly under knowledge/ (routing-table.md aside, it is core).
@@ -75,8 +75,8 @@ ROOT_PACK = "knowledge-root"
 # to overwrite the real core pack. Such a section is packed as knowledge-<name>.
 RESERVED_PACK_NAMES = ("core", "aux", ROOT_PACK)
 # AGENTS.md is intentionally NOT indexed: it is already in the system prompt,
-# indexing it charges its tokens twice. Nor is kb.config.yml: AGENTS.md has the
-# agent read it directly at session start. Nor is README.md: the base has none
+# indexing it charges its tokens twice. Nor is kb.config.yml: read only the
+# settings a task needs. Nor is README.md: the base has none
 # of its own, and a finalized base shares the project root with the project's.
 META_FILES = (
     "KNOWLEDGE_STRUCTURE.md",
@@ -84,7 +84,7 @@ META_FILES = (
 )
 PACK_HEADER = (
     "Knowledge-base pack '{name}'. Full text (compress:false — wording and "
-    "nuance are the payload). Route via knowledge/routing-table.md and load "
+    "nuance are the payload). Use specific pages by default. On request load "
     "AT MOST ONE domain pack per task."
 )
 MANIFEST_REL = ".repomix/manifest.json"
@@ -139,8 +139,8 @@ PRIVACY_GATED = (
 )
 
 
-class RepomixConfigError(ValueError):
-    """repomix.config.json exists but cannot serve as the base config."""
+RepomixConfigError = kbc.RepomixConfigError
+_base_repomix_config = kbc.base_repomix_config
 
 
 def _py(script: str, *args: str, root: Path) -> int:
@@ -605,7 +605,7 @@ def _plan_auto(root: Path, index_cfg: dict) -> list[PackPlan]:
             name="core",
             include=core_include,
             files=core_files,
-            when_to_load="Always loadable: author profile, principles, voice, routing.",
+            when_to_load="Only for explicit profile, principles, voice or routing reviews.",
         )
     ]
 
@@ -726,25 +726,6 @@ def _plan_auto(root: Path, index_cfg: dict) -> list[PackPlan]:
             )
         )
     return plans
-
-
-def _base_repomix_config(root: Path) -> dict:
-    """The base ``repomix.config.json`` (``{}`` when there is none).
-
-    Raises :class:`RepomixConfigError` when it exists but is not a JSON
-    object: an unreadable base config stops the build instead of silently
-    dropping its ignore list.
-    """
-    cfg_path = root / "repomix.config.json"
-    if not cfg_path.is_file():
-        return {}
-    try:
-        data = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise RepomixConfigError(f"repomix.config.json is not valid JSON: {exc}") from exc
-    if not isinstance(data, dict):
-        raise RepomixConfigError("repomix.config.json: the top level is not a JSON object")
-    return data
 
 
 def _print_config_error(exc: RepomixConfigError) -> None:
@@ -1037,6 +1018,10 @@ def _status_rows(manifest: dict) -> list[tuple[str, dict]]:
 
 
 def render_packs_status(root: Path, manifest: dict) -> str:
+    if manifest.get("mode") == "catalog":
+        if manifest.get("error"):
+            return f"# Catalog unavailable\n\n{manifest['error']}\n"
+        return "# Local catalog\n\nStart with .repomix/INDEX.md. XML packs are inactive.\n"
     rows = _status_rows(manifest)
     ceiling = int(manifest.get("ceiling") or 0)
     legacy = manifest.get("mode") == "legacy"
@@ -1094,7 +1079,7 @@ def render_packs_status(root: Path, manifest: dict) -> str:
         lines.append("Removed orphan packs: " + ", ".join(manifest["removed"]) + ".")
     if not legacy:
         lines.append(
-            "Route via knowledge/routing-table.md; load AT MOST ONE domain pack per task."
+            "Read individual pages by default. Open a pack only for a requested review."
         )
     lines.append("")
     return "\n".join(lines)
@@ -1303,13 +1288,43 @@ def run_pack_index(
     return counts["FAILED"] == 0 and counts["STALE"] == 0
 
 
-def run_index(root: Path, cfg: "kbc.KbConfig", *, force: bool = False) -> bool:
-    """Build the index only: packs when configured, legacy monolith otherwise.
+def _run_catalog(root: Path, cfg: kbc.KbConfig, *, force: bool) -> bool:
+    manifest = {
+        "generator": "kb_reindex.py", "engine_version": kbc.ENGINE_VERSION,
+        "mode": "catalog", "checked_at": kbc.now_iso(), "builder": "kb_catalog.py",
+    }
+    try:
+        import kb_catalog
 
-    True when the index is complete and current.
-    """
+        info = kb_catalog.build(root, cfg, force=force)
+        manifest["catalog"] = info
+        print(f"[reindex] {kb_catalog.INDEX}: {info['index_bytes']} bytes, "
+              f"{info['pages']} pages, {info['withheld']} withheld by secret scan")
+    except (ImportError, OSError, ValueError) as exc:
+        # Keep the last complete files for recovery but revoke the reader's
+        # permission to use them. Even a failed build updates STATUS.md.
+        manifest["error"] = str(exc)[:240] or "Catalog build failed"
+        print(f"[reindex] catalog not built: {manifest['error']}")
+    _write_index_state(root, manifest)
+    return "error" not in manifest
+
+
+def run_index(root: Path, cfg: "kbc.KbConfig", *, force: bool = False) -> bool:
+    """Only explicit catalog mode changes the existing XML build contract."""
+    root = root.resolve()
     index_cfg = cfg.index or {}
     if index_cfg and index_cfg.get("enabled", True):
+        mode = index_cfg.get("mode", "packs")
+        if mode == "catalog":
+            for name in (".repomix", MANIFEST_REL, PACKS_STATUS_REL):
+                path = root / name
+                if path.is_symlink() or kbc.resolve_under(root, name) != path:
+                    print("[reindex] unsafe catalog output location")
+                    return False
+            return _run_catalog(root, cfg, force=force)
+        if mode != "packs":
+            print("[reindex] invalid index.mode (expected catalog or packs)")
+            return False
         return run_pack_index(root, index_cfg, force=force, cfg=cfg)
     return run_repomix(root, cfg)
 
@@ -1431,7 +1446,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-index", action="store_true", help="skip the index step")
     parser.add_argument("--no-ingest", action="store_true", help="skip ingest step")
     parser.add_argument(
-        "--force", action="store_true", help="rebuild all packs even if fresh"
+        "--force", action="store_true", help="rescan all catalog metadata or rebuild even fresh packs"
     )
     parser.add_argument(
         "--index-only",

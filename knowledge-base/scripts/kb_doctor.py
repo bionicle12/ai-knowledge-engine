@@ -11,9 +11,8 @@ Verifies that:
   5. (Optional) spaCy model loads; NLTK data for RAKE is downloaded
   6. Frontmatter helpers work on a sample fixture
   7. log.md is writable — checked without writing to it
-  8. Index: repomix (or the pinned `npx` fallback) and the last build in
-     .repomix/PACKS_STATUS.md (FAILED / not rebuilt / over-ceiling packs,
-     knowledge/ changed since the last reindex)
+  8. Index: verify the local catalog, or check Repomix and the last build
+     in .repomix/PACKS_STATUS.md for XML indexes
   9. Engine scripts: every scripts/kb_*.py imports, and every kb_common name
      they use exists (a partial upgrade breaks this)
  10. Upgrade leftovers: unmerged `.new` sidecars
@@ -753,6 +752,21 @@ def _config_or_defaults(root: Path) -> kbc.KbConfig:
         return kbc.KbConfig(raw={}, root=root)
 
 
+def check_catalog(root: Path) -> CheckResult:
+    """Verify the on-disk navigation index without loading any XML packs."""
+    rebuild = "run python3 scripts/kb_reindex.py --index-only"
+    if not (root / ".repomix" / "manifest.json").is_file():
+        return CheckResult("index:catalog", "warn", f"catalog has no manifest yet — {rebuild}")
+    try:
+        import kb_catalog
+        kb_catalog.verify(root)
+    except ImportError as exc:
+        return CheckResult("index:catalog", "error", f"check scripts/kb_catalog.py — {exc}")
+    except (OSError, ValueError) as exc:
+        return CheckResult("index:catalog", "error", f"{exc} — {rebuild}")
+    return CheckResult("index:catalog", "ok", ".repomix/INDEX.md and catalog.jsonl verified")
+
+
 def check_repomix(root: Path) -> CheckResult:
     """kb_reindex needs `repomix`, or `npx` + `node` for the pinned fallback."""
     cfg = _config_or_defaults(root)
@@ -1241,13 +1255,19 @@ def run_all_checks(
     results.extend(_guarded("frontmatter", check_frontmatter_roundtrip))
     results.extend(_guarded("media", lambda: check_media(root)))
     results.extend(_guarded("sync", lambda: check_sync(root)))
-    results.extend(_guarded("repomix:config", lambda: check_repomix_config(root)))
+    index = getattr(_config_or_defaults(root), "index", None)
+    catalog = isinstance(index, dict) and index.get("mode") == "catalog" and index.get("enabled", True)
+    if not catalog or (root / "repomix.config.json").exists():
+        results.extend(_guarded("repomix:config", lambda: check_repomix_config(root)))
     results.extend(_guarded("scripts:consistency", lambda: check_scripts(root)))
     results.extend(_guarded("upgrade:sidecars", lambda: check_sidecars(root)))
     results.extend(_guarded("log:writable", lambda: check_log_writable(root)))
     if not self_test:
-        results.extend(_guarded("index:repomix", lambda: check_repomix(root)))
-        results.extend(_guarded("index:packs", lambda: check_packs_status(root)))
+        if catalog:
+            results.extend(_guarded("index:catalog", lambda: check_catalog(root)))
+        else:
+            results.extend(_guarded("index:repomix", lambda: check_repomix(root)))
+            results.extend(_guarded("index:packs", lambda: check_packs_status(root)))
         results.extend(_guarded("kb-docs", lambda: check_kb_docs(root)))
         results.extend(_guarded("venv", lambda: check_venv(root)))
         results.extend(_guarded("heal", lambda: check_heal(root)))

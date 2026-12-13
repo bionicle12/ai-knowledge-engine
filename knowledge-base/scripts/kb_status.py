@@ -8,15 +8,15 @@ kb_reindex.py calls it at the end of every run (all modes, including the git
 hook); the agent reads the file at session start and runs this script on
 ``!status``.
 
-Every input is optional; a missing or broken one drops its line, never the
-file:
+Missing inputs normally drop their line. A configured catalog that cannot
+be used gets one rebuild hint:
   review queues, merge queue,          kb_ingest.collect_status(root)
   extraction backlog,
   files stuck in raw/**/unsorted/
   reflection due                       kb_reflect.check(root)
   heal                                 summary comment on line 1 of
                                        review/needs-heal/HEAL_PLAN.md (kb_heal.py)
-  index                                .repomix/manifest.json (kb_reindex.py)
+  index                                .repomix/manifest.json and catalog file sizes
   sessions awaiting meta-review        interactions/sessions/**/*.md without
                                        `meta_reviewed: true`
   lint                                 .kb-state/lint-summary.json (kb_lint.py)
@@ -209,7 +209,38 @@ def _legacy_index_items(manifest: dict) -> list[StatusItem]:
     return [StatusItem("index", text, "see .repomix/PACKS_STATUS.md")]
 
 
+def _catalog_items(root: Path) -> list[StatusItem]:
+    """Keep the session hand-off constant-sized. Full verification belongs to doctor."""
+    try:
+        import kb_catalog
+
+        index = root / kb_catalog.INDEX
+        entries = root / kb_catalog.CATALOG
+        path = root / MANIFEST_REL
+        if any(p.is_symlink() for p in (path.parent, path, index, entries)):
+            raise ValueError("Unexpected symlink in catalog")
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        catalog = manifest.get("catalog") if isinstance(manifest, dict) else None
+        pages = catalog.get("pages") if isinstance(catalog, dict) else None
+        size = index.stat().st_size if index.is_file() else 0
+        if (
+            type(pages) is int and pages >= 0
+            and manifest.get("mode") == "catalog" and not manifest.get("error")
+            and 0 < size <= kb_catalog.INDEX_BYTES and size == catalog.get("index_bytes", size)
+            and entries.is_file() and (entries.stat().st_size > 0) == (pages > 0)
+        ):
+            return []
+    except (ImportError, OSError, ValueError):
+        pass
+    return [
+        StatusItem("index", "index: catalog unavailable", "python3 scripts/kb_reindex.py --index-only")
+    ]
+
+
 def _index_items(root: Path) -> list[StatusItem]:
+    index = kbc.load_config(root).index
+    if index.get("mode") == "catalog" and index.get("enabled", True):
+        return _catalog_items(root)
     path = root / MANIFEST_REL
     if not path.is_file():
         return []

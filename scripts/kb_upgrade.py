@@ -19,8 +19,8 @@ source repo's `VERSION`, then syncs the engine-owned files:
   * Managed blocks in `AGENTS.md` (`AI-KE:VIEW`, `AI-KE:INDEX`,
     `AI-KE:STATUS`), read from `knowledge-base/templates/AGENTS.md.template`
     at run time. `AI-KE:INVARIANT` blocks are reported only — never written.
-  * An additive `index:` section in `kb.config.yml` (switches the base from
-    the monolithic output.xml to pack-based indexing, see 05_INDEX.md)
+  * A catalog default in `kb.config.yml` for bases without an `index:` section
+    and those still on automatic packs (see 05_INDEX.md)
 
 A deployed file equal to a known upstream version (`scripts/known_hashes.json`,
 built from git history by `scripts/build_known_hashes.py`; this checkout's git
@@ -87,15 +87,14 @@ AI_MERGE_PROMPT = (
     "WITHOUT losing any local customizations, then delete {sidecar}."
 )
 
-# Additive kb.config.yml patch: switches an upgraded base to pack mode.
+# Additive kb.config.yml patch for bases with no index configuration.
 # See knowledge-base/05_INDEX.md and templates/kb.config.yml.template.
 INDEX_YAML_BLOCK = """\
-# Pack-based index (added by kb_upgrade.py, see kb-docs/05_INDEX.md). One monolithic
-# output.xml stops fitting a context window as the base grows; packs keep
-# every load under a ceiling. compress stays false: wording is the payload.
 index:
+  # Compact navigation (added by kb_upgrade.py, see kb-docs/05_INDEX.md).
   enabled: true
-  window_profile: "256k"            # 400k (Codex, 120K) | 256k (80K) | 200k (60K) | 1m (150K)
+  mode: catalog
+  window_profile: "256k"
   packs: auto
 """
 
@@ -130,12 +129,22 @@ if auto_apply == "1":
     if applied:
         latest[0] = collect(root)
 kb_heal.write_plan(root)
+# Reindex ran before HEAL_PLAN.md existed. Include the remaining work in
+# the status file that the next session reads, when the base supports it.
+refresh_status = getattr(kb_heal, "_refresh_status", None)
+if refresh_status is not None:
+    refresh_status(root)
 # Heal advances heal.stage itself; report the stage the plan shows (an
 # older kb_heal.py without plan_summary: the configured one).
 plan_summary = getattr(kb_heal, "plan_summary", None)
 if plan_summary is not None:
     stage = plan_summary(root, latest[0])["stage"]
 print(kb_heal.summarize(latest[0], applied, int(stage)))
+if auto_apply == "1" and any(item.id == "packs-stale" and item.bucket == "auto" for item in latest[0]):
+    import kb_common
+    index = kb_common.load_config(root).index
+    if index.get("enabled", True) and index.get("mode") == "catalog":
+        sys.exit("Catalog is still unavailable. Check HEAL_PLAN.md and run python3 scripts/kb_reindex.py --index-only.")
 """
 
 _HISTORY_MATCH_CACHE: dict[tuple[str, str], bool] = {}
@@ -1086,31 +1095,45 @@ def report_invariant_blocks(agents_file: Path) -> tuple[str, str]:
 
 
 def kb_config_index_state(kb_root: Path) -> str:
-    cfg_file = kb_root / "kb.config.yml"
-    if not cfg_file.is_file():
+    """Keep explicit mode choices, disabled indexing and custom pack lists."""
+    if not (kb_root / "kb.config.yml").is_file():
         return "missing_file"
-    for line in cfg_file.read_text(encoding="utf-8").splitlines():
-        if line.startswith("index:"):
-            return "present"
-    return "missing"
+    try:
+        index = kbc.load_config(kb_root).raw.get("index")
+    except Exception:  # noqa: BLE001 — the upgrade reports invalid YAML separately
+        return "invalid"
+    if index is None or index == {}:
+        return "missing"
+    if (
+        isinstance(index, dict)
+        and "mode" not in index
+        and index.get("enabled", True)
+        and index.get("packs", "auto") == "auto"
+    ):
+        return "auto packs"
+    return "present"
 
 
-def ensure_index_section(kb_root: Path, *, dry_run: bool) -> str:
-    """Additively append the `index:` pack config to kb.config.yml."""
+def ensure_index_section(kb_root: Path, *, dry_run: bool, held_by: str = "") -> str:
+    """Add the catalog default by line edit, preserving the rest of the config."""
     state = kb_config_index_state(kb_root)
-    if state == "present":
-        return "skipped (present)"
     if state == "missing_file":
         return "skipped (no kb.config.yml)"
+    if state not in ("missing", "auto packs"):
+        return f"skipped ({state})"
+    if held_by:
+        return f"catalog migration held until {held_by} is resolved"
+
+    def edit(text: str) -> str:
+        if state == "missing":
+            return kbc.config_append_block(text, "index", INDEX_YAML_BLOCK)
+        return kbc.config_set(text, "index.mode", "catalog")
+
     if dry_run:
-        return "would append"
-    try:
-        kbc.update_config_file(
-            kb_root, [lambda text: kbc.config_append_block(text, "index", INDEX_YAML_BLOCK)]
-        )
-    except kbc.ConfigEditError as exc:
-        return f"skipped ({exc})"
-    return "appended"
+        edit((kb_root / "kb.config.yml").read_text(encoding="utf-8-sig"))
+        return "would append" if state == "missing" else "would add index.mode: catalog"
+    kbc.update_config_file(kb_root, [edit])
+    return "appended" if state == "missing" else "added index.mode: catalog"
 
 
 def discover_kb_roots(parent: Path) -> list[Path]:
@@ -1164,6 +1187,7 @@ def run_post_upgrade_heal(
     dry_run: bool,
     enabled: bool,
     target_version: str | None = None,
+    plan_only: bool = False,
 ) -> str:
     """Detect (always) and apply the auto bucket unless dry-run / disabled.
 
@@ -1200,7 +1224,7 @@ def run_post_upgrade_heal(
             str(kb_root),
             "detect" if dry_run else "apply",
             target_version or "",
-            "1" if auto_apply else "0",
+            "1" if auto_apply and not plan_only else "0",
             str(stage),
         ],
         capture_output=True,
@@ -1345,6 +1369,7 @@ def upgrade_one(kb_root: Path, args: argparse.Namespace) -> int:
     references = reference_blocks()
     unresolved = unresolved_files(plans)
     merge_sidecars: list[str] = []
+    index_hold = ""
     for label in MANAGED_BLOCK_LABELS:
         waits_for = sorted(block_dependencies(label, references.get(label), set(unresolved)))
         result = update_managed_block(
@@ -1364,6 +1389,10 @@ def upgrade_one(kb_root: Path, args: argparse.Namespace) -> int:
             changed = True
         if result.sidecar:
             merge_sidecars.append(result.sidecar)
+        if label == "INDEX":
+            # A local rule may still direct the agent to full-text packs. Keep
+            # them available while that rule or its builder awaits a merge.
+            index_hold = unresolved[waits_for[0]] if waits_for else result.sidecar
     if records != records_before:
         kbc.write_json(kbc.state_dir(kb_root) / LOCAL_ACCEPTS_FILE, records)
 
@@ -1382,15 +1411,28 @@ def upgrade_one(kb_root: Path, args: argparse.Namespace) -> int:
             print(f'  "{AI_MERGE_PROMPT.format(sidecar=sidecar)}"')
 
     index_cfg_state = kb_config_index_state(kb_root)
-    index_cfg_action = ensure_index_section(kb_root, dry_run=args.dry_run)
+    index_edit_failed = False
+    try:
+        index_cfg_action = ensure_index_section(
+            kb_root, dry_run=args.dry_run, held_by=index_hold
+        )
+    except kbc.ConfigEditError as exc:
+        index_edit_failed = True
+        index_cfg_action = (
+            f"[WARN] {exc}. Set index.mode to catalog or packs, then re-run."
+        )
     print(f"{'kb.config.yml (index: section)':<46} {index_cfg_state:<20} {index_cfg_action}")
-    if index_cfg_state == "missing":
+    if index_cfg_state in ("missing", "auto packs") and not index_hold and not index_edit_failed:
         changed = True
+        print(
+            "  Start with .repomix/INDEX.md. If auto-heal is off, run "
+            "python3 scripts/kb_reindex.py --index-only in the base."
+        )
 
     customized = [plan for plan in plans if plan.state == "customized"]
     held = [plan for plan in plans if plan.state == "held"]
     config_ok = deployed_version != "unparseable"
-    will_bump = not args.dry_run and not customized and not held and config_ok
+    will_bump = not args.dry_run and not customized and not held and config_ok and not index_edit_failed
 
     # Heal runs before the version bump on purpose: it needs the *old*
     # instructions_version to pick the MIGRATIONS.md range. It stamps the
@@ -1406,11 +1448,17 @@ def upgrade_one(kb_root: Path, args: argparse.Namespace) -> int:
         if will_bump
         else _latest_version(deployed_version, last_heal_version)
     )
+    # An older kb_heal.py may increase an explicit 256k profile to 400k or
+    # invoke an outdated builder. Still produce a plan for the pending merge.
+    plan_only = "kb_heal.py" in unresolved or "kb_reindex.py" in unresolved
+    if plan_only and not args.dry_run and not getattr(args, "no_heal", False):
+        print("[WARN] Heal plan only until the held heal or reindex script is resolved.")
     heal_state = run_post_upgrade_heal(
         kb_root,
         dry_run=args.dry_run,
         enabled=not getattr(args, "no_heal", False),
         target_version=stamp,
+        plan_only=plan_only,
     )
     if heal_state == "failed":
         will_bump = False
@@ -1434,7 +1482,7 @@ def upgrade_one(kb_root: Path, args: argparse.Namespace) -> int:
             "updated. Fix it and re-run the upgrade."
         )
 
-    review = len(customized) + len(held) + len(merge_sidecars)
+    review = len(customized) + len(held) + len(merge_sidecars) + int(index_edit_failed)
     if customized and not args.dry_run:
         print(
             f"\n[WARN] {len(customized)} customized file(s) got a .new sidecar. "

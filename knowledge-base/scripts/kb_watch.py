@@ -2,7 +2,7 @@
 """kb_watch — file system watcher for AI Knowledge Engine.
 
 Watches the folders listed in `autorun.watch_dirs` (default
-`raw/*/unsorted/` and `knowledge/`; `raw/*/unsorted/` includes the catch-all
+`raw/*/unsorted/`, `knowledge/` and `assets-index/`; `raw/*/unsorted/` includes the catch-all
 `raw/unsorted/` inbox):
 
   - new files under a `raw/…` entry → one batched kb_ingest → reindex
@@ -103,7 +103,7 @@ class WatchScope:
     """
 
     raw_patterns: tuple[str, ...] = ("raw/*/unsorted", CATCH_ALL_INBOX)
-    edit_patterns: tuple[str, ...] = ("knowledge",)
+    edit_patterns: tuple[str, ...] = ("knowledge", "assets-index")
     ignore_globs: tuple[str, ...] = kbc.DEFAULT_INGEST_IGNORE_GLOBS
 
     @classmethod

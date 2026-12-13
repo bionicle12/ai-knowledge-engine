@@ -7,6 +7,7 @@
     "0.15.0",
     "0.15.1"
    ],
+   "30ec810d6375bd353fc3f9c388d04c425c1750c301651aaf704417544d45a590": [],
    "693a973f00072727c040b12c8551966eb128d2f2c699ccfc96605c8bc647d1f9": [
     "0.16.0"
    ],
@@ -56,7 +57,8 @@
    ],
    "8b5c22441648c7db9be16d84f8b26e8579692c4418c5c927fdfaaa57fb971006": [
     "0.16.0"
-   ]
+   ],
+   "c5c2987b1ec289989ec7a761ef397774fbfe3cb75ef8c6e53a57184bc1f08148": []
   },
   "knowledge-base/02_INIT.md": {
    "294373086c3498c9570e04bb9551c47e5c499e649c87fd833d9ed47b2f47d434": [
@@ -70,6 +72,7 @@
    "3a12b4589b17b64a05e61a956a7b0b04aeb0aaad69d0ff9dadde397783f988fe": [
     "0.13.0"
    ],
+   "48feaeab99763e710e89f185f098b99765d4b7e76455931fdb411427c7490e54": [],
    "6f424b2672c64970614f7475eab65c4b8ec23b7d12ddbe37e3748cef064d915d": [
     "0.11.0"
    ],
@@ -154,6 +157,7 @@
    "1b0d5994903997ae7e8292cfd90c9868373ac4bea47deefb755840f6ced7df3a": [
     "0.13.0"
    ],
+   "20530fd1777a36905314cc96384d51a21de8a0bd3259bb81b0c8b53f241518bf": [],
    "b8c7faefefc6e652ad5f087243b179f032e9c965ed75ac09eef55a38ba34fe72": [
     "0.11.0",
     "0.12.0"
@@ -199,6 +203,7 @@
     "0.13.0"
    ],
    "c04d5807e313fa34580dab6eea169f18335d2bba85ef3927bc898871644d4dda": [],
+   "d6ad5ccf9d4764c2258715fa7af759652a7b4a9b8e475fccdc36e834bfa227a3": [],
    "dc322711a3f463e17716d41471ad97b1d8ff1bfa37b69f55e0fdda6dceb9b68a": []
   },
   "knowledge-base/07_INTERACTION_LOOP.md": {
@@ -214,6 +219,7 @@
     "0.12.0",
     "0.13.0"
    ],
+   "aa0874a56f041e687efa48d19a8eb7acfe10162e1e382ad6008feb3fa7abdd2e": [],
    "cd06a2323fe40bcfe160e705e26f66788f36fe8a290e64f2736c8282afb13956": [
     "0.8.0",
     "0.8.1",
@@ -226,6 +232,7 @@
    "d9e9e5c4165d4714f16f3795acd28d1775ed0b957b8d7c99adc841aa7dc0561c": []
   },
   "knowledge-base/08_PORTABLE.md": {
+   "089d20e710cff311a18793d3fd1943e67f5cb1550dc18737dd701eeebdb5ac8f": [],
    "0f28dea38f9298e46bdc0c736c52754dd58c7d6c2c7c5351edeb51404c8b0f25": [
     "0.16.0"
    ],
@@ -253,6 +260,7 @@
     "0.15.1"
    ],
    "678f2687c3e5fd7faaa3efead0c2415eaede40d9ae28281f7b8ad37c82ba1163": [],
+   "9073ae16d76c68ab7717fbe8bc4d3e74400bd42af4f72621a338d6634b50d6a4": [],
    "b5164f7826328005910f912c7aa53d0b2cea51117edc0e58b8f366e1904031ff": [
     "0.8.0",
     "0.8.1",
@@ -347,6 +355,7 @@
     "0.15.0",
     "0.15.1"
    ],
+   "b3b1ffa6a59cbf1ed270823d3bac399bb343c2c3e13857fb98689e350fc57918": [],
    "d2d46e5773ff433e056922fff5c248ad8b7526f609fa3ccb9674cfc884aba0c0": [],
    "ddf57a1bf6bb7aa844bf5ac3c676c97ba5af8963d62ba79f8d7fd3a743287b49": [
     "0.11.0"
@@ -430,6 +439,7 @@
    ]
   },
   "knowledge-base/18_HEAL.md": {
+   "426d41adcc8b6d8916b1fd45137abce4575c91020240765194dd8f532bfdab88": [],
    "9e280c83eb1e322583c9c15e16defb0cc2f84cd5544aaf08efd4bbb014067074": [
     "0.15.0",
     "0.15.1"
@@ -446,6 +456,7 @@
     "0.16.0"
    ],
    "0ad8adb76a6877ba2fb09d3ce767284dab934249d28a824d1c75d82798a3f1b2": [],
+   "200251c5d3d8f6937137274af695fdddfcde36a9e51f9b4e0a32b032d0a2e670": [],
    "2b8a74cb74311a79e717b0c5b74b1f1800201c68582364271b3f067d014c9c9e": [],
    "385f4223ddcd1523fc377dc988dbaa19c2ec393e849c143d09fab11a6b4e1e42": [
     "0.12.0",
@@ -467,6 +478,9 @@
     "0.15.0",
     "0.15.1"
    ]
+  },
+  "knowledge-base/scripts/kb_catalog.py": {
+   "b6c2e19d980709f971e6df1dced2170a1e297a73b063452bb2ef75c7a98aa6ba": []
   },
   "knowledge-base/scripts/kb_common.py": {
    "083f95ea92b3401b0c8b9b4d50acf8bc6285b3d876222c66874f2f1fe3cc2de2": [
@@ -492,6 +506,7 @@
    ],
    "43da507ccb07ccfcf06b162a41567bb80a468c3d494581d58597ddbe84728ced": [],
    "74fe021ef9ac49114d9fa1329369884d16d7983eb14aabff0c23ca17c88260be": [],
+   "7bc72c242b2f7246aa5b08e814cd84a437317f23256a85273eaddd794e236556": [],
    "8bab12a5a0775265ed13278696220dc4d3effbba7cca0315cb5a06057464d1c3": [
     "0.15.0",
     "0.15.1"
@@ -501,6 +516,7 @@
    ]
   },
   "knowledge-base/scripts/kb_doctor.py": {
+   "15ed1d2f0a59af55387729146bbadad818dcf231f4a30a3d24e20ade4fa312fa": [],
    "41317acb7aeaed139a25e814e43286e90bb2c959407a63dd3a341e3157f51d37": [
     "0.15.0",
     "0.15.1"
@@ -538,6 +554,7 @@
    "ef08aec3a89692408083083b49660d46d6fa6b0e74f374cbe81b4c71bac8425f": []
   },
   "knowledge-base/scripts/kb_heal.py": {
+   "a943f3959b8c753422b076ba740050182c2fffe02108f7aade7ed67da22ae474": [],
    "cab6b1c4d4076b51c41804935829f872f218db6f1c9875d442768fe753ba323d": [
     "0.16.0"
    ],
@@ -700,7 +717,8 @@
    "f1f6661ee96b06a2e5b450210b9496f72f609235fe07a9590a050ca5a69fb42c": [
     "0.15.0",
     "0.15.1"
-   ]
+   ],
+   "fad699dc1b908c7da7fe455def2103818c6809e9567bef81351b6fd2a61a1135": []
   },
   "knowledge-base/scripts/kb_reindex.py": {
    "2ee2c16b9c3994eccd13de2b0141ccbb8e55d90f1069e9b55f189169bbbdd9a8": [
@@ -719,7 +737,8 @@
    "bdfc382cdbc5f4fd0adb7b6407c80029b7275e4bc5465667854d5495392d5dd4": [
     "0.10.0",
     "0.11.0"
-   ]
+   ],
+   "ce42d2f326465c4e75f6e8a45af26d029c03d7151c77eaabb75d1c9c20c85ee9": []
   },
   "knowledge-base/scripts/kb_route.py": {
    "52b2e740d369604463e2840d32b6f7eacaf52a91d1270016ff5ee16442e8da63": [
@@ -747,7 +766,8 @@
   "knowledge-base/scripts/kb_status.py": {
    "9526b97ae0387dd726296b588486a51232c25ed032fb9d510ccf918a63fb84f2": [
     "0.16.0"
-   ]
+   ],
+   "da2eec315757dba0293194bd98d6c20d984bc926040255e6ba2ccf993ede950b": []
   },
   "knowledge-base/scripts/kb_structure.py": {
    "b7acc3b2e20c0bdc735fa036473f03dfebddc9d906393aa526b462a7b13345ea": [
@@ -871,6 +891,7 @@
    ]
   },
   "knowledge-base/scripts/kb_watch.py": {
+   "12af4bf9da1339258d49d6d260c5fcc0cafec2fab7cafdaf487ae51b55068fb5": [],
    "474eadcb300411fc29a51c6efaa13af3c419156a10cd2d52710b32ed01371dce": [
     "0.16.0"
    ],
@@ -1205,6 +1226,7 @@
  },
  "blocks": {
   "INDEX": {
+   "9a2bbc1a060d2b819af29751271fb56608dbe63986dd179ce63bfc5bf252f85c": [],
    "fd5e7c84cb7689174b2a9e9d7dc8d168a449bf402c0bfe1cc7f43c1ee44504d2": [
     "0.13.0",
     "0.15.0",

@@ -1733,7 +1733,7 @@ D2_ATTRIBUTES = {
     "status_enabled": True,
     "status_file": "STATUS.md",
     "autorun_watch_enabled": True,
-    "autorun_watch_dirs": ("raw/*/unsorted/", "knowledge/"),
+    "autorun_watch_dirs": ("raw/*/unsorted/", "knowledge/", "assets-index/"),
     "autorun_auto_nlp": True,
     "autorun_auto_lint_on_change": True,
     "autorun_auto_reindex_on_change": True,
