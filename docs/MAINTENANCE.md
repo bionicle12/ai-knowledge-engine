@@ -98,8 +98,9 @@ In one release commit:
    `## [0.15.1]` section, not a line under `[Unreleased]`. When `VERSION` was
    bumped ahead of the release (0.16.0 was), the pending section is
    `## [X.Y.Z] - Unreleased` instead: replace `Unreleased` with the date
-4. Update the version badge in `README.md` and in each `i18n/<lang>/README.md`
-   (the drift checker ignores badge-only differences, so it will not remind you)
+4. Update the version badges in `README.md` and each `i18n/<lang>/README.md`
+   and the version in both `assets/readme/hero*.svg` banners. The translation
+   drift checker ignores badge-only changes.
 5. If the release has catch-up steps, check the `## X.Y.Z` section in `MIGRATIONS.md`
 6. Regenerate `scripts/known_hashes.json` with `python3 scripts/build_known_hashes.py`
    (needs a full clone: it reads the git history of the files `kb_upgrade.py`

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="AI Knowledge Engine turns raw local files into structured knowledge and AI-ready context">
+  <img src="./assets/readme/hero.svg" width="100%" alt="AI Knowledge Engine — local memory for AI agents">
 </p>
 
 <p align="center">
@@ -21,13 +21,13 @@ AI assistants are excellent at the current conversation and unreliable at rememb
 
 It can start as a compact codebase index or grow into a full knowledge pipeline with document conversion, provenance, NLP enrichment, review queues, health checks, and deliberate AI-assisted reflection. Your files stay in your project; there is no hosted service or database to operate.
 
-## See the system
+## How the agent finds a passage
 
 <p align="center">
-  <img src="./assets/readme/workflow.svg" width="100%" alt="Raw files are converted and enriched locally, reviewed into linked knowledge, and packed into focused context for an AI agent">
+  <img src="./assets/readme/workflow.svg" width="100%" alt="After review, notes become searchable. The agent starts with an outline of up to 4 KiB and reads up to 8 KiB per request.">
 </p>
 
-The visual above is the actual storage model, not a conceptual cloud architecture:
+In Full mode, the agent opens `STATUS.md` and a short table of contents. To answer a question about a book, it can [search for a phrase](#finding-a-passage-in-a-large-base) and read the matching passage.
 
 - `raw/`, `processed/`, `review/`, and `interactions/` stay out of the generated AI index and, by default, out of git.
 - `knowledge/` contains reviewed, reusable Markdown and is safe to index.

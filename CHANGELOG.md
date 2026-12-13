@@ -176,6 +176,9 @@ loss, privacy leaks and non-converging upgrades found by the 2026-09-23 audit
   `is_surprise` / `surprise_engine`.
 
 ### Fixed
+- **GitHub README graphics.** The English and Russian banners now show
+  v0.16.0. The diagrams switch to shorter labels on narrow screens and show
+  how the local catalog serves excerpts from reviewed notes.
 - **Data loss.** `finalize.sh --force` deleted the project's `.git` and
   `.venv`, and a base's own `finalize.sh` deleted the base.
   `kb_save_session.py` overwrote same-titled sessions, and `kb_populate.py`

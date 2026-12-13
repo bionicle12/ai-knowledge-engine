@@ -92,6 +92,9 @@ $RECYCLE.BIN/
 # JetBrains (WebStorm, PyCharm, etc.)
 .idea/
 
+# Cursor
+/.cursor/
+
 # VSCode
 .vscode/
 *.code-workspace

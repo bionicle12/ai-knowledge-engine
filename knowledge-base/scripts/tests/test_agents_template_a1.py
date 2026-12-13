@@ -7,6 +7,7 @@ one command registry, honest README/ARCHITECTURE claims.
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import kb_common as kbc
@@ -341,6 +342,14 @@ def test_root_readme_badge_matches_version_file():
     text = _read(README)
     assert f"badge/version-{version}-" in text
     assert f'alt="Version {version}"' in text
+
+
+def test_readme_banners_match_version_file():
+    version = _read(REPO_ROOT / "VERSION").strip()
+    for name in ("hero.svg", "hero-ru.svg"):
+        root = ET.parse(REPO_ROOT / "assets" / "readme" / name).getroot()
+        labels = ["".join(el.itertext()).strip() for el in root.findall(".//{*}text")]
+        assert f"v{version}" in labels, name
 
 
 def test_root_readme_does_not_promise_unimplemented_features():

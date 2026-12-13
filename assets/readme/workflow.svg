@@ -1,113 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg"
-     width="1200" height="540" viewBox="0 0 1200 540"
-     role="img" aria-labelledby="title desc">
-  <title id="title">AI Knowledge Engine storage and processing workflow</title>
-  <desc id="desc">Four stages route private source files through local processing and review into indexed knowledge and a rebuildable AI context.</desc>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="440" viewBox="0 0 1000 440"
+     role="img" aria-labelledby="title desc" lang="en">
+  <title id="title">From source files to a passage</title>
+  <desc id="desc">Original files and extracted text stay out of the index. After review, the agent can find notes through a table of contents of up to 4 KiB and read up to 8 KiB at a time.</desc>
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#F7FAFC"/>
-      <stop offset="1" stop-color="#EDF4F8"/>
-    </linearGradient>
-    <marker id="flow-arrow" viewBox="0 0 10 10" refX="8" refY="5"
-            markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10Z" fill="#1685A8"/>
-    </marker>
+    <style>
+      @media (max-width: 640px) {
+        .labels, .details { font-size: 42px }
+        .wide { display: none }
+        .compact { display: inline }
+      }
+    </style>
   </defs>
 
-  <rect width="1200" height="540" rx="28" fill="url(#background)"/>
-  <rect x="1" y="1" width="1198" height="538" rx="27" fill="none" stroke="#D2DEE8"/>
+  <rect x="1" y="1" width="998" height="438" rx="20" fill="#F4F8FC" stroke="#D3E1EC" stroke-width="2"/>
+  <path d="M0 260H1000V420Q1000 440 980 440H20Q0 440 0 420Z" fill="#0B1C30"/>
+  <path d="M104 100H956M104 180H956" stroke="#D3E1EC" stroke-width="2"/>
+  <path d="M104 344H956" stroke="#2B4964" stroke-width="2"/>
 
-  <g id="heading" transform="translate(58 48)">
-    <text x="0" y="0" fill="#1685A8" font-size="18" font-weight="750"
-          letter-spacing="2.4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      STORAGE MODEL / REAL PROJECT BOUNDARIES
-    </text>
-    <text x="0" y="54" fill="#10243A" font-size="42" font-weight="760"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
-      From source material to trusted agent context
-    </text>
+  <!-- The spine connects source, extraction, review, lookup and reading. -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.5">
+    <path d="M60 88V112M60 168V192M60 248V272M60 328V352" stroke="#82A5BC"/>
+    <g stroke="#41607C">
+      <path d="M40 75V45H55L61 51H80V75ZM40 58H80"/>
+      <path d="M45 121H65L75 131V159H45ZM65 121V131H75M53 140H67M53 149H63"/>
+    </g>
+    <circle cx="60" cy="220" r="19" stroke="#1D7855"/>
+    <path d="M51 220L58 227L70 213" stroke="#1D7855"/>
+    <path d="M43 287H45M55 287H77M43 300H45M55 300H77M43 313H45M55 313H77" stroke="#62D8FF"/>
+    <circle cx="56" cy="376" r="15" stroke="#86E9AD"/>
+    <path d="M67 387L79 399" stroke="#86E9AD"/>
   </g>
 
-  <path d="M270 229H328M552 229H610M834 229H892" fill="none"
-        stroke="#1685A8" stroke-width="4" marker-end="url(#flow-arrow)"/>
-
-  <g id="raw-stage" transform="translate(58 158)">
-    <rect width="212" height="176" rx="20" fill="#FFFFFF" stroke="#C7D6E2" stroke-width="1.5"/>
-    <rect width="212" height="8" rx="4" fill="#8A9BB5"/>
-    <text x="22" y="52" fill="#687A91" font-size="18" font-weight="750"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">01 / CAPTURE</text>
-    <text x="22" y="87" fill="#10243A" font-size="25" font-weight="760"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">raw/</text>
-    <text x="22" y="119" fill="#4C6077" font-size="19"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Original files stay intact.</text>
-    <text x="22" y="148" fill="#8A3E47" font-size="18" font-weight="700"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">NOT INDEXED</text>
+  <g class="labels" font-size="28" font-family="Menlo, Consolas, monospace" font-weight="700" fill="#152E46">
+    <text x="104" y="70">raw/</text>
+    <text x="104" y="150">processed/</text>
+    <text x="104" y="230" fill="#146446">knowledge/</text>
+    <text x="104" y="310" fill="#62D8FF"><tspan class="wide">.repomix/</tspan>INDEX.md</text>
+    <text x="104" y="390" fill="#86E9AD"><tspan class="wide">kb_catalog.py </tspan>read</text>
   </g>
-
-  <g id="process-stage" transform="translate(340 158)">
-    <rect width="212" height="176" rx="20" fill="#FFFFFF" stroke="#9DCFE0" stroke-width="1.5"/>
-    <rect width="212" height="8" rx="4" fill="#62D8FF"/>
-    <text x="22" y="52" fill="#1685A8" font-size="18" font-weight="750"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">02 / PROCESS</text>
-    <text x="22" y="87" fill="#10243A" font-size="25" font-weight="760"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">processed/</text>
-    <text x="22" y="119" fill="#4C6077" font-size="19"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Convert · NLP · hash.</text>
-    <text x="22" y="148" fill="#8A3E47" font-size="18" font-weight="700"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">NOT INDEXED</text>
-  </g>
-
-  <g id="knowledge-stage" transform="translate(622 158)">
-    <rect width="212" height="176" rx="20" fill="#F6FFF8" stroke="#8DCB9D" stroke-width="1.5"/>
-    <rect width="212" height="8" rx="4" fill="#4F9F67"/>
-    <text x="22" y="52" fill="#3D8051" font-size="18" font-weight="750"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">03 / TRUST</text>
-    <text x="22" y="87" fill="#10243A" font-size="25" font-weight="760"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">knowledge/</text>
-    <text x="22" y="119" fill="#4C6077" font-size="19"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Review · link · structure.</text>
-    <text x="22" y="148" fill="#3D8051" font-size="18" font-weight="750"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">INDEXED</text>
-  </g>
-
-  <g id="context-stage" transform="translate(904 158)">
-    <rect width="238" height="176" rx="20" fill="#0E1E31" stroke="#29435F" stroke-width="1.5"/>
-    <rect width="238" height="8" rx="4" fill="#1685A8"/>
-    <text x="22" y="52" fill="#62D8FF" font-size="18" font-weight="750"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">04 / CONTEXT</text>
-    <text x="22" y="87" fill="#F3F7FF" font-size="23" font-weight="760"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">.repomix/</text>
-    <text x="22" y="118" fill="#B8C5D8" font-size="18"
-          font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">output.xml</text>
-    <text x="22" y="148" fill="#8A9BB5" font-size="18"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Rebuildable, replaceable.</text>
-  </g>
-
-  <g id="control-plane" transform="translate(58 382)">
-    <rect width="1084" height="104" rx="18" fill="#10243A"/>
-    <text x="24" y="35" fill="#8A9BB5" font-size="18" font-weight="750"
-          letter-spacing="1.8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      LOCAL CONTROL PLANE
-    </text>
-
-    <g transform="translate(24 54)"
-       font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-       font-size="18" font-weight="650">
-      <circle cx="8" cy="8" r="8" fill="#62D8FF"/>
-      <text x="26" y="14" fill="#F3F7FF">watcher</text>
-
-      <circle cx="168" cy="8" r="8" fill="#7EE787"/>
-      <text x="186" y="14" fill="#F3F7FF">provenance</text>
-
-      <circle cx="370" cy="8" r="8" fill="#F2CC60"/>
-      <text x="388" y="14" fill="#F3F7FF">review queues</text>
-
-      <circle cx="606" cy="8" r="8" fill="#A9B9CE"/>
-      <text x="624" y="14" fill="#F3F7FF">lint + doctor</text>
-
-      <circle cx="840" cy="8" r="8" fill="#62D8FF"/>
-      <text x="858" y="14" fill="#F3F7FF">reflection</text>
+  <g class="details" font-size="27" font-family="Arial, Helvetica, sans-serif" fill="#264562">
+    <g class="wide">
+      <text x="464" y="70">Original files stay out of the index</text>
+      <text x="464" y="150">Extracted text awaits review</text>
+      <text x="464" y="230">Reviewed notes enter the catalog</text>
+      <text x="464" y="310" fill="#F3F7FF">The outline is at most 4 KiB</text>
+      <text x="464" y="390" fill="#F3F7FF">Each read returns up to 8 KiB</text>
+    </g>
+    <g class="compact" display="none">
+      <text x="408" y="70">Original files</text>
+      <text x="408" y="150">Extracted text</text>
+      <text x="408" y="230">Reviewed notes</text>
+      <text x="408" y="310" fill="#F3F7FF">Outline up to 4 KiB</text>
+      <text x="408" y="390" fill="#F3F7FF">Excerpt up to 8 KiB</text>
     </g>
   </g>
 </svg>

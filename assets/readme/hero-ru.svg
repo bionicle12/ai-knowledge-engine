@@ -1,113 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg"
-     width="1200" height="420" viewBox="0 0 1200 420"
-     role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="340" viewBox="0 0 1000 340"
+     role="img" aria-labelledby="title desc" lang="ru">
   <title id="title">AI Knowledge Engine</title>
-  <desc id="desc">Локальная система, которая проводит исходные файлы через обработку и проверку, превращая их в структурированные знания и готовый контекст для AI.</desc>
-
+  <desc id="desc">Локальная память AI-агента. Ветвь каталога ведёт к нужному фрагменту текста.</desc>
   <defs>
-    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#07111F"/>
-      <stop offset="1" stop-color="#0B1728"/>
+    <linearGradient id="navy" x2="1" y2="0">
+      <stop stop-color="#081322"/>
+      <stop offset="1" stop-color="#0D233B"/>
     </linearGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#203149" stroke-width="1" opacity=".28"/>
-    </pattern>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5"
-            markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10Z" fill="#62D8FF"/>
-    </marker>
+    <linearGradient id="route" gradientUnits="userSpaceOnUse" x1="608" x2="912" y1="0" y2="0">
+      <stop stop-color="#62D8FF"/>
+      <stop offset="1" stop-color="#86E9AD"/>
+    </linearGradient>
+    <style>
+      @media (max-width: 560px) {
+        .version, .subtitle { font-size: 42px }
+      }
+    </style>
   </defs>
 
-  <rect width="1200" height="420" rx="28" fill="url(#surface)"/>
-  <path d="M0 330C270 275 375 420 665 350C850 305 1005 322 1200 252V420H0Z"
-        fill="#0D1C30" opacity=".78"/>
-  <rect x="706" width="494" height="420" fill="url(#grid)"/>
-  <path d="M706 0V420" stroke="#203149" stroke-width="1"/>
-
-  <g id="title-block" transform="translate(60 54)">
-    <text x="0" y="0" fill="#62D8FF" font-size="17" font-weight="700"
-          letter-spacing="2.2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      ЛОКАЛЬНО · ПОД УПРАВЛЕНИЕМ АГЕНТА · MARKDOWN
-    </text>
-
-    <text x="0" y="82" fill="#F3F7FF" font-size="64" font-weight="750"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
-      AI Knowledge
-    </text>
-    <text x="0" y="148" fill="#F3F7FF" font-size="64" font-weight="750"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
-      Engine
-    </text>
-
-    <text x="2" y="204" fill="#B8C5D8" font-size="22" font-weight="450"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
-      Долговременная память для AI-агента,
-    </text>
-    <text x="2" y="234" fill="#B8C5D8" font-size="22" font-weight="450"
-          font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
-      который уже работает внутри вашего проекта.
-    </text>
-
-    <g transform="translate(0 286)"
-       font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-       font-size="17" font-weight="650">
-      <rect width="112" height="38" rx="19" fill="#10243A" stroke="#2B4964"/>
-      <text x="20" y="25" fill="#F3F7FF">v0.12.0</text>
-
-      <rect x="126" width="218" height="38" rx="19" fill="#10243A" stroke="#2B4964"/>
-      <text x="146" y="25" fill="#F3F7FF">16 модулей инструкций</text>
-
-      <rect x="358" width="190" height="38" rx="19" fill="#10243A" stroke="#2B4964"/>
-      <text x="378" y="25" fill="#F3F7FF">15 шаблонов ролей</text>
+  <rect width="1000" height="340" rx="24" fill="url(#navy)"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="32">
+    <g fill="#F3F7FF" font-size="76" font-weight="700" letter-spacing="-2.5">
+      <text x="50" y="108">AI Knowledge</text>
+      <text x="50" y="194">Engine</text>
     </g>
+    <text class="version" x="348" y="193" fill="#62D8FF" font-family="Menlo, Consolas, monospace">v0.16.0</text>
+    <text class="subtitle" x="52" y="274" fill="#CDDBEE">Локальная память AI-агента</text>
   </g>
 
-  <g id="project-proof" transform="translate(724 44)">
-    <text x="0" y="0" fill="#8A9BB5" font-size="18" font-weight="700"
-          letter-spacing="1.6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      ЛОКАЛЬНЫЙ МАРШРУТ ЗНАНИЙ
-    </text>
-
-    <g transform="translate(0 30)">
-      <rect width="202" height="76" rx="16" fill="#101F33" stroke="#2B4964"/>
-      <text x="20" y="31" fill="#F3F7FF" font-size="22" font-weight="700"
-            font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">raw/</text>
-      <text x="20" y="57" fill="#8A9BB5" font-size="18"
-            font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">файлы · медиа · чаты</text>
+  <!-- The selected branch continues through the catalog to a single excerpt. -->
+  <g fill="none" stroke="#396183" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M608 168H624C672 168 660 80 716 80H754
+             M608 168H642C692 168 678 246 736 246H778
+             M754 80C800 80 800 44 844 44H892
+             M754 80H814C850 80 854 100 880 100H942
+             M778 246C822 246 824 224 868 224H892
+             M778 246C812 246 816 288 864 288H944"/>
+    <g fill="#0C2036" stroke="#5884A9">
+      <circle cx="754" cy="80" r="9"/><circle cx="778" cy="246" r="9"/>
+      <circle cx="892" cy="44" r="6"/><circle cx="942" cy="100" r="6"/>
+      <circle cx="892" cy="224" r="6"/><circle cx="944" cy="288" r="6"/>
     </g>
-
-    <path d="M101 108V137H228V157" fill="none" stroke="#62D8FF"
-          stroke-width="3" marker-end="url(#arrow)"/>
-
-    <g transform="translate(100 160)">
-      <rect width="256" height="86" rx="16" fill="#10243A" stroke="#62D8FF" stroke-width="1.5"/>
-      <circle cx="24" cy="25" r="6" fill="#62D8FF"/>
-      <text x="42" y="32" fill="#F3F7FF" font-size="22" font-weight="700"
-            font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">kb_ingest.py</text>
-      <text x="20" y="62" fill="#AFC0D5" font-size="18"
-            font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">конвертация · NLP · хеш</text>
-    </g>
-
-    <path d="M228 248V275H94V295M228 275H354V295" fill="none"
-          stroke="#62D8FF" stroke-width="3" marker-end="url(#arrow)"/>
-
-    <g transform="translate(0 298)">
-      <rect width="190" height="76" rx="16" fill="#10281F" stroke="#4F9F67"/>
-      <text x="20" y="31" fill="#7EE787" font-size="22" font-weight="700"
-            font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">knowledge/</text>
-      <text x="20" y="57" fill="#B7CFBF" font-size="18"
-            font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">проверено · связано</text>
-    </g>
-
-    <g transform="translate(250 298)">
-      <rect width="198" height="76" rx="16" fill="#101F33" stroke="#2B4964"/>
-      <text x="20" y="31" fill="#F3F7FF" font-size="20" font-weight="700"
-            font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">AI-контекст</text>
-      <text x="20" y="57" fill="#8A9BB5" font-size="18"
-            font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">.repomix/output.xml</text>
-    </g>
-
-    <path d="M190 336H244" fill="none" stroke="#7EE787"
-          stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M608 168H912"
+          stroke="url(#route)" stroke-width="6"/>
+    <circle cx="608" cy="168" r="14" fill="#62D8FF" stroke="#102D46" stroke-width="5"/>
+    <circle cx="734" cy="168" r="10" stroke="#70DFE3" stroke-width="5" fill="#10243A"/>
+    <circle cx="812" cy="168" r="8" fill="#79E4CB" stroke="none"/>
+    <path d="M910 137H938L954 153V199H910Z" stroke="#86E9AD" fill="#103A3B" stroke-width="4"/>
+    <path d="M938 137V153H954M921 166H943M921 177H943M921 188H933" stroke="#86E9AD"/>
   </g>
 </svg>
