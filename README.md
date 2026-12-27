@@ -417,10 +417,11 @@ you can close. Full cycle and the five stages:
 
 ## Role blueprints
 
-Full mode includes 18 starting configurations in [`knowledge-base/examples/`](knowledge-base/examples/):
+Full mode includes 19 role templates in [`knowledge-base/examples/`](knowledge-base/examples/).
 
 | Template | Role | Focus |
 |---|---|---|
+| [`3d-printing-exoskeleton.yml`](knowledge-base/examples/3d-printing-exoskeleton.yml) | 3D printing specialist and passive exoskeleton designer | Arm support, bending and walking, biomechanics, load calculations, CAD, straps, carbon fiber composites and bench tests |
 | [`b2b-strategic-product-owner.yml`](knowledge-base/examples/b2b-strategic-product-owner.yml) | B2B Strategic Product Owner | SaaS strategy, roadmaps, risks, sales-ready PRDs |
 | [`balabanov-director.yml`](knowledge-base/examples/balabanov-director.yml) | Porn director in the Balabanov style | Screenwriting for gritty auteur films: naturalistic dialogue, bleak urban texture |
 | [`battle-rap-producer.yml`](knowledge-base/examples/battle-rap-producer.yml) | Battle rap producer & lyricist | Lyric craft, punchlines, vocal stacks, mixing, battle prep |
@@ -516,7 +517,7 @@ ai-knowledge-engine/
 │   ├── scripts/                Python reference pipeline and tests
 │   ├── shell/                  macOS/Linux wrappers + Windows launchers
 │   ├── templates/              config, agent, structure, and dependency templates
-│   └── examples/               18 role blueprints
+│   └── examples/               19 role blueprints
 ├── scripts/                    upgrades, translation checks, repository maintenance
 ├── tools/ai-skills-fixer/      cross-IDE AI skill inventory, audit, and reconciliation
 ├── i18n/ru/                    Russian documentation and instruction set

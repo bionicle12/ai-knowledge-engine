@@ -102,6 +102,10 @@ loss, privacy leaks and non-converging upgrades found by the 2026-09-23 audit
   MMO game development, game design, economy/monetization/balance modeling,
   netcode/server architecture, LiveOps/UA, and feature triage across active
   projects.
+- The Russian-language [3D printing and passive exoskeleton role](knowledge-base/examples/3d-printing-exoskeleton.yml)
+  covers arm support, bending and walking. Its part record links each CAD
+  revision to load calculations, materials, print settings and bench tests.
+  Both the English and Russian role catalogs include the new template.
 
 ### Changed
 - **`kb.config.yml` is edited line by line everywhere** (`kb_common.config_set`,

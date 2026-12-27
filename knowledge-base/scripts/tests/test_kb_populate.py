@@ -15,6 +15,7 @@ import kb_populate as kp
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 REQUESTED_ROLE_TEMPLATES = {
+    "3d-printing-exoskeleton.yml": "Специалист по 3D-печати и конструктор пассивных экзоскелетов",
     "psychologist-gestalt.yml": "Gestalt-oriented psychologist",
     "music-video-director.yml": "Music video writer-director",
     "battle-rap-producer.yml": "Battle rap producer & lyricist",
@@ -261,28 +262,29 @@ def test_main_json_output(minimal_role: Path, tmp_path: Path, capsys):
 
 # Integration: every real role template should populate without errors
 
-def test_requested_role_templates_ship_with_population_data():
+@pytest.mark.parametrize("filename", REQUESTED_ROLE_TEMPLATES)
+def test_requested_role_templates_ship_with_population_data(filename: str):
     """Requested built-in roles should be complete role YAMLs, not stubs."""
-    examples_dir = REPO_ROOT / "knowledge-base" / "examples"
-    for filename, role_title in REQUESTED_ROLE_TEMPLATES.items():
-        role_path = examples_dir / filename
-        assert role_path.is_file()
+    role_path = REPO_ROOT / "knowledge-base" / "examples" / filename
+    assert role_path.is_file()
+    role_title = REQUESTED_ROLE_TEMPLATES[filename]
 
-        data = kp.load_role_yaml(role_path)
-        assert data["role"] == role_title
-        assert len(data.get("entities") or {}) >= 5
-        assert len(data.get("raw_data_examples") or []) >= 5
-        assert len(data.get("ai_assistant_tasks") or []) >= 5
+    data = kp.load_role_yaml(role_path)
+    assert data["role"] == role_title
+    assert len(data.get("entities") or {}) >= 5
+    assert len(data.get("raw_data_examples") or []) >= 5
+    assert len(data.get("ai_assistant_tasks") or []) >= 5
 
-        placement = data.get("placement_examples") or {}
-        assert len(placement.get("by_artifact") or []) >= 5
-        assert len(placement.get("quickstart") or []) >= 4
-        assert len(placement.get("do_not_drop") or []) >= 4
+    placement = data.get("placement_examples") or {}
+    assert len(placement.get("by_artifact") or []) >= 5
+    assert len(placement.get("quickstart") or []) >= 4
+    assert len(placement.get("do_not_drop") or []) >= 4
 
-        md = kp.render_markdown(data, source_path=role_path)
-        assert role_title in md
-        assert "Role-specific examples" in md
-        assert "Run ./shell/reindex.sh" in md
+    md = kp.render_markdown(data, source_path=role_path)
+    assert role_title in md
+    assert "Role-specific examples" in md
+    assert any("./shell/reindex.sh" in step and step in md for step in placement["quickstart"])
+
 
 def _real_role_files() -> list[Path]:
     return sorted((REPO_ROOT / "knowledge-base" / "examples").glob("*.yml"))

@@ -419,10 +419,11 @@ Launcher автоматически находит исходный репози
 
 ## Ролевые шаблоны
 
-Full mode включает 18 стартовых конфигураций в [`knowledge-base/examples/`](../../knowledge-base/examples/):
+В полном режиме доступны 19 ролевых шаблонов в [`knowledge-base/examples/`](../../knowledge-base/examples/).
 
 | Шаблон | Роль | Основные задачи |
 |---|---|---|
+| [`3d-printing-exoskeleton.yml`](../../knowledge-base/examples/3d-printing-exoskeleton.yml) | Специалист по 3D-печати и конструктор пассивных экзоскелетов | Поддержка рук, помощь при наклонах и ходьбе, биомеханика, сопромат, CAD, ремни, углепластики и стендовые испытания |
 | [`b2b-strategic-product-owner.yml`](../../knowledge-base/examples/b2b-strategic-product-owner.yml) | Стратегический владелец B2B-продукта | B2B SaaS-стратегия, roadmap, риски, готовые для продаж PRD |
 | [`balabanov-director.yml`](../../knowledge-base/examples/balabanov-director.yml) | Порно-режиссёр в стиле Балабанова | Сценарии суровых авторских фильмов: натуралистичные диалоги, мрачная городская фактура |
 | [`battle-rap-producer.yml`](../../knowledge-base/examples/battle-rap-producer.yml) | Продюсер и автор баттл-рэпа | Тексты, панчлайны, вокальные стеки, сведение, подготовка к баттлам |
@@ -522,7 +523,7 @@ ai-knowledge-engine/
 │   ├── scripts/                эталонный Python-конвейер и тесты
 │   ├── shell/                  macOS/Linux wrappers + Windows launchers
 │   ├── templates/              шаблоны конфигов, агента, структуры и зависимостей
-│   └── examples/               18 ролевых шаблонов
+│   └── examples/               19 ролевых шаблонов
 ├── scripts/                    обновления, проверка переводов, обслуживание репозитория
 ├── tools/ai-skills-fixer/      инвентаризация, аудит и синхронизация AI-скиллов между IDE
 ├── i18n/ru/                    русская документация и набор инструкций
